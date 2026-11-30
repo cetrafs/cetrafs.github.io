@@ -30,6 +30,18 @@ Data path, on HPE 3PAR over 32 Gb FC multipath, amd64 Proxmox nodes:
 
 cetrafs doesn't advertise non-blocking direct I/O, so `io_uring` hands every request to a worker thread, which costs 13–20% at depth 16. That is one reason to [avoid `aio=io_uring`](/docs/how-tos/configure-vm-disks/#set-aiothreads) for VM disks.
 
+Larger and mixed I/O with fio, `O_DIRECT`, on an enterprise FC array, median of three runs in each of two sessions:
+
+| Workload | Throughput |
+|---|---|
+| 1 MiB sequential write, new file, QD8 | 867–941 MiB/s |
+| 1 MiB overwrite, QD8 | 1186–1217 MiB/s |
+| 1 MiB sequential read, QD8 | 2538–2691 MiB/s |
+| 4 KiB random 70/30 read/write, QD32 | 61,800–64,400 IOPS |
+| 8 KiB random 70/30 read/write, 4 jobs × QD32 | 75,100–76,900 IOPS |
+| `fallocate` of 200 GiB | 1.14–1.23 s |
+| unlink of that 200 GiB file | 0.72–0.73 s |
+
 Metadata operations, on a 5 GiB iSCSI LUN with atomic CAW:
 
 | Operation | Time |
@@ -40,6 +52,14 @@ Metadata operations, on a 5 GiB iSCSI LUN with atomic CAW:
 | rmdir | ~513 ms |
 | stat | ~21 ms |
 | *one device read / synchronous write / compare-and-write* | *~5.5 / ~38 / ~36 ms* |
+
+## What the safety checks cost
+
+Every extent's physical address is range-checked before I/O is aimed at it, so an extent that names the inode table or a bitmap is refused instead of written through. A kernel microbenchmark on an FC LUN put the check at about 4 ns per call, and one call covers a whole extent run: over 3 GiB of direct I/O it averaged about 0.1 ns per 4 KiB block.
+
+The self-fencing check adds 0.03 ms to an append (2.4%), 0.6 ms to a create (4.9%) and nothing to a steady-state overwrite.
+
+The test-only switches stay compiled into the release module, so the module the suites prove is the one that ships. The two on the hottest per-block path cost 0.13 and 0.3 ns per block, measured over 32 GiB of buffered writes.
 
 ## Direct writes into holes
 
@@ -108,6 +128,7 @@ Most of the gap between a host's throughput and a guest's is qemu configuration,
 
 Shared arrays are noisy, and these points have led to wrong conclusions before:
 
+- **Count device I/Os, not only seconds.** The deltas in `/sys/block/<dev>/stat` before and after a run give I/Os per operation, which the array's load can't move.
 - **Measure the raw device in the same session.** The array is shared, and its own throughput moves. In one session the same LUN gave 564 MB/s with `dd bs=1M oflag=direct` and no filesystem at all, while cetrafs on it gave 470–543 MB/s: 83–96% of a ceiling that was itself below the range in the table above. Without the raw figure, that reads as a 30% regression in cetrafs.
 - **Use a new filename for every write run.** Rewriting an existing file reuses blocks that are already allocated and never exercises the allocator, so it measures something else.
 - **Measure durable writes.** A plain buffered `dd` measures the page cache. Use `oflag=direct` or `oflag=sync`.

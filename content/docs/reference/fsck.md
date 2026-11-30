@@ -91,7 +91,9 @@ Leftovers of an interrupted operation are printed as `WARN` and don't change the
 
 A Block Group or Zone Group free count behind its bitmap, in a Zone Group whose owner didn't leave cleanly, is printed as a `note:`. The mount that takes over or re-attaches that Zone Group recounts it.
 
-After an unclean shutdown, an offline `fsck` run before the next mount can also report an orphan or a link count that lags its entries. The next mount repairs those; `fsck.cetra -r` isn't needed. A block referenced by a file but marked free is never a crash leftover: treat it as damage.
+After an unclean shutdown, an offline `fsck` run before the next mount can also report an orphan or a link count that lags its entries. The next mount repairs those; `fsck.cetra -r` isn't needed.
+
+A file's block count (`blocks` in `stat`) short of its extents is reported as an error, and the message names the cause. On a volume formatted with no journal (`mkfs.cetra -J 0`) it is what a crash in the middle of extending a file leaves; a journaled volume can show it in one narrow case after a crash. The data and the extents are intact, and `fsck.cetra -r` sets the count from the extents. A block referenced by a file but marked free is never a crash leftover: treat it as damage.
 
 ## While `-r` runs
 

@@ -14,6 +14,8 @@ Each mounted volume gets a directory `/proc/fs/cetrafs/<dev>/`, where `<dev>` is
 | `cluster` | root only | Every registered node and its liveness |
 | `controls` | root writes | Per-mount settings and operator actions |
 
+Writing to `controls` needs `CAP_SYS_ADMIN`, whatever the file's mode bits say.
+
 `info` and `cluster` read the device on every read, which is why they are root-only: an unprivileged loop polling them would put steady load on the SAN. `info` stays readable even if the device has gone away: fields that can be answered from memory are still printed, and the others read `unavailable (<errno>)`.
 
 ## `info`

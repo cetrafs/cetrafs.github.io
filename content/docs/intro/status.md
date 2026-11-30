@@ -7,7 +7,7 @@ toc: true
 
 cetrafs is **ready for production use on its target workload**: VM disk images on a shared LUN with atomic COMPARE AND WRITE. The on-disk format, the cluster protocol and the recovery paths are complete, and the list of known open defects is empty.
 
-That claim rests on testing, not on years in the field. Every change goes through more than 900 regression suites, a two-node suite on real SAN storage, crash replay, fuzzing and a KASAN build. [How cetrafs is tested](/docs/concepts/testing/) describes what is tested, how, and how long it takes.
+That claim rests on testing, not on years in the field. Every change goes through nearly 1,000 regression suites, a two-node suite on real SAN storage, crash replay, fuzzing and a KASAN build. The 0.10.5 release alone was checked by more than 7,700 assertions on two architectures, the whole gate again under KASAN, about 79,000 hostile images and a three-node cluster on a Fibre Channel array. [How cetrafs is tested](/docs/concepts/testing/) describes what is tested, how, and how long it takes.
 
 As with any storage system, keep backups on other storage, and run a multi-node cluster with a cluster manager that can fence hosts.
 
@@ -18,6 +18,19 @@ The current release is **{{< version >}}**. It writes on-disk format **`0x000A`*
 `0x000A` is the format change that release was built around: 48-bit file offsets, deeper extent trees, an inode table that grows with the volume, a checksum on every bitmap sector, a backup superblock, and the fields behind the cluster fixes. Volumes from 0.9.x (format `0x0009`) aren't mounted. Moving from 0.9.x to 0.10 means evacuating the data, reformatting and restoring: see [Upgrade to a new format version](/docs/how-tos/upgrade-reformat/).
 
 Within one format version, nodes running different builds or different kernels can share a volume. A node whose module speaks another format version is refused at mount, so two formats never share a volume.
+
+## What changed in 0.10.5
+
+0.10.5 is a maintenance release: fixes and hardening, no new features. It keeps format `0x000A`, so a 0.10.4 volume mounts as it is and nodes can be upgraded one at a time. It is recommended for every cluster, especially one that grows volumes while they are mounted.
+
+- **Hostile or damaged volumes are refused cleanly.** The kernel, `fsck.cetra` and `growfs.cetra` check more on-disk values before using them, and refuse the same ones.
+- **Fix: live grow on a slow host.** Another node could take a running grow for dead.
+- **Partial failures leave nothing behind.** An operation that fails part way, on a full volume or a device error, no longer leaves the node believing something the disk doesn't say.
+- **Unmount.** It no longer hangs on a multipath LUN, and no background work can start once it has begun. On a busy host the background cleanup gives leaked space back again; before, it could reclaim nothing.
+- **`fsck.cetra` finds more and keeps going** past the first fault in the cluster metadata. It now checks each file's block count against its extents.
+- **Writing to `controls` needs `CAP_SYS_ADMIN`.**
+
+Every module change since 0.10.4 came with a suite that reproduces the fault and fails without the fix: about 7,900 new lines of tests for 8,700 changed lines of code. The validation found one kernel bug, the live-grow one above, and it was fixed and the affected suites run again before the release. To us 0.10.5 is good to go. If you find a problem, please [report it](https://github.com/cetrafs/cetrafs/issues). See [The last validation run](/docs/concepts/testing/#the-last-validation-run).
 
 ## What changed in 0.10.4
 
@@ -73,7 +86,7 @@ Within one format version, nodes running different builds or different kernels c
 - **iSCSI**: a commodity iSCSI LUN under a three-node amd64 Proxmox VE cluster.
 - **Loop devices**, for the single-node gate.
 
-The last validation, on 0.10.4 and Proxmox VE 7.3.6, passed 7,346 assertions in the full gate, the two-node release suite on a three-node FC multipath rig, 6,600 fuzz iterations with no finding, and a KASAN build of the lock, create and multipath suites with no report. [How cetrafs is tested](/docs/concepts/testing/#the-last-validation-run) has the details.
+The last validation, on 0.10.5, passed 7,766 assertions in the full gate on amd64, the whole gate again under KASAN on arm64 with no report, every one of 1,054 crash points, about 79,000 hostile images with no finding, and 457 assertions in the two-node release suite on a three-node FC multipath rig. [How cetrafs is tested](/docs/concepts/testing/#the-last-validation-run) has the details.
 
 ## Out of scope
 

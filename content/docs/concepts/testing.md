@@ -6,7 +6,7 @@ description: "What the cetrafs test effort covers, how each tier works, how long
 toc: true
 ---
 
-A clustered filesystem rarely fails by crashing. It fails by returning the wrong bytes, on another node, after a crash, months after the write, on somebody's VM disk. That failure is silent, so the test effort is built to make it loud, and it is larger than the filesystem itself: about 128,000 lines of test code, 1.4 times the kernel module and tools combined.
+A clustered filesystem rarely fails by crashing. It fails by returning the wrong bytes, on another node, after a crash, months after the write, on somebody's VM disk. That failure is silent, so the test effort is built to make it loud, and it is larger than the filesystem itself: about 169,000 lines of test code, 1.7 times the kernel module and tools combined.
 
 To run the suites yourself, see [Run the test suites](/docs/how-tos/run-tests/). To validate your own installation, see [Validate a storage stack before deployment](/docs/how-tos/validate-storage-stack/).
 
@@ -14,13 +14,13 @@ To run the suites yourself, see [Run the test suites](/docs/how-tos/run-tests/).
 
 | What | Count |
 |---|---|
-| Regression suites in the gate (`make check`) | **936**: 851 against a mounted kernel module, 85 against the tools alone |
-| Assertions per full run | **about 7,350**, all of which must pass |
+| Regression suites in the gate (`make check`) | **988**: 895 against a mounted kernel module, 93 against the tools alone |
+| Assertions per full run | **about 7,750**, all of which must pass |
 | Suites with a negative control | about **five in six** kernel suites prove they fail without the protection they test |
 | Fault switches in the module | **767** test-only switches, each removing exactly one protection |
 | Two-node scenarios on real shared storage | **70**, on Fibre Channel multipath and iSCSI LUNs |
 | Mechanical checks on the source code | **166** |
-| Bug classes on file | **60**, each audited across the whole source tree |
+| Bug classes on file | **61**, each audited across the whole source tree |
 | Faults `fsck.cetra` can name | **118** errors, each injected one at a time by a suite |
 | Crash-consistency scenarios | 8, replaying every write up to an arbitrary cut |
 | Fuzz campaigns per release | 4: hostile images against `fsck` and the mount, blind and field-aware |
@@ -41,8 +41,8 @@ The full gate is long because almost every suite builds its own volume from scra
 ## What a change has to pass
 
 1. **Its own suite, failing first.** A fix comes with a suite that reproduces the fault. The fix is then removed, or its test switch flipped, and the suite must fail. A check that has never been seen to fail doesn't count as coverage.
-2. **The full gate.** All 936 suites. Nothing ships on a red gate. A change to the userspace tools gets the whole gate too, because almost every kernel suite runs `mkfs` and `fsck`.
-3. **The source checks.** 155 rules read from the code itself, below.
+2. **The full gate.** All 988 suites. Nothing ships on a red gate. A change to the userspace tools gets the whole gate too, because almost every kernel suite runs `mkfs` and `fsck`.
+3. **The source checks.** 166 rules read from the code itself, below.
 4. **The two-node suite on real hardware.** The only tier with real COMPARE AND WRITE, real cross-node caching and real node death.
 5. **The release matrix.** Crash rig, fuzzers, soak, a KASAN build, and the suites again under `nofilelock`, other geometries and a small journal.
 
@@ -74,7 +74,7 @@ A packaged build (DKMS or Debian) refuses every one of these switches, so none c
 
 ## Bugs are filed by class
 
-A fixed bug is one instance. The project keeps a registry of 60 bug classes, each phrased as the question that would have found it:
+A fixed bug is one instance. The project keeps a registry of 61 bug classes, each phrased as the question that would have found it:
 
 - *Is every read inside a read-decide-write forced fresh from the device?*
 - *Does a cache keyed by a reusable number carry a generation?*
@@ -136,21 +136,24 @@ Several classes of bug in the project's history were unreachable without it. Tha
 
 ## The last validation run
 
-On 0.10.4, 2026-11-26 and 27, on Proxmox VE 7.3.6:
+On 0.10.5, November 2026. The module that shipped is the one tested: the last change to it, a one-line kernel fix this campaign found, was followed by the suites it touches, on both architectures. Since 0.10.4 the module and tools changed by about 8,700 lines and the tests grew by about 7,900.
 
 | Stage | Result |
 |---|---|
-| Full gate, 936 suites | **7,346 assertions passed**. One negative-control round missed its timing on a loaded machine, and passed three times out of three when run again. |
-| Two-node release suite, three nodes on an FC multipath LUN | Passed, 505 cross-node assertions |
-| Crash rig, every phase and its negative control | Passed |
-| Fuzzing `fsck`, blind and field-aware | 3,000 + 3,000 iterations, 0 findings |
-| Fuzzing the mount, blind and field-aware | 300 + 300 hostile images, 0 findings, no kernel warning |
-| Soak, a full `fsck` after every round | 200 rounds clean |
-| Configuration matrix: `nofilelock`, other geometries, a small journal | Passed |
-| KASAN build, on 7.2.11 | The namespace-lock, lock, create and multipath suites, 92 in all: 0 reports |
-| COMPARE AND WRITE through multipath, per kernel | Path found on 7.0, 7.1, 7.2 and 7.3; on the FC array, on 7.0 and 7.3 |
+| Full gate, 988 suites, split across three 112-core amd64 machines on kernel 7.3 | **7,766 assertions passed, 0 failed** |
+| The whole gate again under KASAN, on an arm64 VM with kernel 7.2 | **0 KASAN reports**. Three failures, all resolved: the live-grow bug below and two test faults |
+| Crash rig: every flush barrier of a recorded workload replayed as a power cut | Mounted and checked clean at **all 1,054** barriers; 30 torn journal blocks restored; 456 more cuts with no block left referenced but free; 89 cuts across offline and live grows. 55 of 55 on amd64, and again under KASAN |
+| Fuzzing `fsck`, blind and field-aware | 3,000 + 3,000, again under KASAN, then **30,000 + 30,000** on the final tree: 0 findings |
+| Fuzzing the mount, blind and field-aware | 300 + 300, again under KASAN, then **3,000 + 3,000** on the final tree: 0 findings |
+| Soak, a full `fsck` after every round | 200 rounds clean on amd64, 200 under KASAN |
+| COMPARE AND WRITE on an enterprise FC array, through dm-multipath | 33 of 33, including four "failed command that actually landed" cases, each applied exactly once |
+| Two-node release suite, three nodes on one FC multipath LUN | **56 scenarios, 457 assertions, 0 failed**, among them a hypervisor storm of 12,762 operations with the device pulled from nodes, and 7,500 random namespace operations with every block accounted for |
+| Further cluster scenarios, a 30-minute hypervisor storm under `nofilelock`, and longer namespace fuzzing | All passed |
+| Live grow, after the fix | All 29 grow suites, 363 assertions, and the live-grow crash rig |
 
-The first run on 7.3 found one defect: the search for the SCSI path under a multipath device failed on that kernel, so a multipath volume would have mounted for one node only. 0.10.4 fixes it, and every stage was run again on the fixed tree. The full gate under KASAN and the endianness check weren't repeated for this release, since the on-disk format didn't change.
+**What it found.** One kernel bug: during a live grow, on a slow host, the grow's claim could go about 10 seconds without renewal against a 15-second limit, so another node could take it for dead. A fast machine never hits that window; the KASAN VM did. It is fixed, and the suite now fails with the old code. The rest were six faults in tests and the cluster harness, all fixed. The longest chase was a cluster failure under `nofilelock` that turned out to be the kernel correctly refusing a second writer on one file; the fuzzer now accepts that refusal only when the kernel logged it for that file.
+
+**What it didn't cover.** One array model and one FC fabric; iSCSI was covered by earlier releases' cluster runs. A multipath suite that needs two disposable LUNs wasn't run. No big-endian host ran the suites.
 
 ## What the tests can't show
 
