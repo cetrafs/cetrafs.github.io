@@ -18,6 +18,7 @@ mount -t cetrafs [-o OPTIONS] <dev> <mountpoint>
 | `ro` | Read-only **observer**. Registers and heartbeats, so peers don't reclaim files it is reading, and publishes read presence. Claims no Zone Group, replays no peer's journal, runs no defragmenter or scrubber, and writes nothing else. Like ext4 and XFS it still **recovers this node**: if the node went down with work outstanding, the mount replays its own journal and gives back what its previous run held. A write-protected device can't be mounted at all, because the mount writes its registry row. |
 | `discard` | Give freed space back to the device as it is freed, in the background, batched. Off by default. See [Return free space to a thin LUN](/docs/how-tos/reclaim-thin-space/). |
 | `nodiscard` | Send no UNMAP at all: neither the automatic one when a Block Group empties, which is on by default, nor `discard`. `fstrim` then answers "not supported". |
+| `fsynctimes` | Makes a full `fsync` also make the file's times (mtime, atime) crash-safe. Off by default: `fsync` then leaves a change that is only the times to writeback, as `fdatasync` does, and costs one device round trip instead of four. Data, size and layout are crash-safe either way. Per node. See [`fsync` and file times](/docs/concepts/journaling/#fsync-and-file-times). |
 | `localposixlocks` | Grant `fcntl` byte-range locks on this node only, instead of refusing them. For a stock qemu's image locking. See [below](#fcntl-byte-range-locks). |
 | `errors=stop` *(default)*, `errors=panic` | What the mount does when it no longer knows what is on the device: a metadata write the device refused, a compare-and-write whose outcome can't be decided, or what this node holds contradicting what it reads. `stop` [stops the mount](#what-a-stopped-mount-does). `panic` panics the machine, for a node a hardware watchdog reboots; it also panics on a fence, an expired lease and a lost device. There is no `continue`. |
 | `corruption=isolate` *(default)*, `corruption=stop` | What damaged metadata does. `isolate` refuses every write to the file or directory it was found in (`EUCLEAN`, "Structure needs cleaning"), counts it in [`info`](/docs/reference/procfs/#state), marks the volume as needing `fsck`, and keeps the rest of the mount going. `stop` stops the mount. |
@@ -101,7 +102,7 @@ This is the software fence a cluster manager uses before it reaches for power: t
 | Change | Allowed? |
 |---|---|
 | `remount,ro` / `remount,rw` | **Refused.** Unmount and mount again. |
-| Changing `nofilelock`, `localposixlocks`, `errors=` or `corruption=` | Not changed. A remount that states them logs that it didn't change them. |
+| Changing `nofilelock`, `localposixlocks`, `fsynctimes`, `errors=` or `corruption=` | Not changed. A remount that states them logs that it didn't change them. |
 
 A second mount of a device this node already has mounted shares the first mount. If it states a `nofilelock`, `errors=` or `corruption=` setting the first mount doesn't have, it is refused instead of silently getting the first mount's settings.
 

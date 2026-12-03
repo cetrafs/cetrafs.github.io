@@ -78,6 +78,14 @@ A crash test measures this: it replays an unsynced workload of creates, writes, 
 
 **An unclean shutdown doesn't call for `fsck.cetra -r`. Expect no loss of data the guest had flushed.**
 
+## `fsync` and file times
+
+An `fsync` makes the file's data, its size and its layout crash-safe. By default it leaves a change that is **only** the file's times (mtime, atime) to writeback, as `fdatasync` does. A crash right after such an `fsync` can bring back the previous mtime; it never loses data. Closing the file, or normal writeback a few seconds later, saves the times too.
+
+Saving the times on every `fsync` costs a fresh read of the file's record, a lease check and a compare-and-write on top of the cache flush: four round trips to the array instead of one. On an FC array that was about 2 ms per `fsync` against 0.5 ms. VM disks aren't affected either way, because qemu flushes with `fdatasync`; the cost falls on host programs that `fsync` after every write.
+
+For software that depends on an mtime surviving a crash, mount with [`fsynctimes`](/docs/reference/mount-options/#options): a full `fsync` then saves the times as well, as POSIX asks.
+
 ## Flushes on write-back storage
 
 `fsync`, journal commits, `sync`, `syncfs` and unmount send a cache flush to the block device, so a LUN with a volatile write-back cache is crash-safe. Every metadata update is ordered by a cache flush against the data it names and the free that follows it, not just by write completion: buffered writes leave their blocks marked unwritten until `fsync`, close or `sync` has the data on the device. On a device with a battery-backed or non-volatile cache, those flushes cost nothing.

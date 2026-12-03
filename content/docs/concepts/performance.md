@@ -1,7 +1,7 @@
 ---
 weight: 440
 title: "Performance model"
-description: "Why data throughput is high and metadata operations are slow, what the measurements show, and how to benchmark cetrafs honestly."
+description: "Why data throughput is high and metadata operations are slow, what the measurements show, how cetrafs compares with GFS2, OCFS2 and shared LVM, and how to benchmark cetrafs honestly."
 toc: true
 ---
 
@@ -52,6 +52,39 @@ Metadata operations, on a 5 GiB iSCSI LUN with atomic CAW:
 | rmdir | ~513 ms |
 | stat | ~21 ms |
 | *one device read / synchronous write / compare-and-write* | *~5.5 / ~38 / ~36 ms* |
+
+## Compared with GFS2, OCFS2 and shared LVM
+
+In December 2026 the same tests ran on cetrafs 0.10.6, GFS2, OCFS2 and Proxmox shared LVM, on the same FC LUN, the same three Proxmox hosts and the same VM. Every storage was mounted or active on all three hosts; one host did the I/O. Each was freshly formatted, cetrafs with defaults and `nofilelock`.
+
+LVM isn't a filesystem: a thick logical volume has no files, no allocation, no thin disks and no qcow2. It is in the tables as a reference for what the device gives with nothing on top.
+
+Inside a VM, on a new 64 GiB test disk, fio 4 KiB random 70/30 at QD1 and 8 KiB random 70/30 at QD32 × 4 jobs:
+
+| | cetrafs | GFS2 | OCFS2 | LVM (reference) |
+|---|---|---|---|---|
+| raw disk, QD1, read / write IOPS | **960 / 410** | 705 / 301 | 802 / 343 | 797 / 340 |
+| qcow2 disk, QD1, read / write IOPS | **947 / 405** | 716 / 305 | 514 / 219 | n/a |
+| raw disk, QD32, read / write MiB/s | 388 / 166 | 343 / 147 | **441 / 189** | 351 / 151 |
+| qcow2 disk, QD32, read / write MiB/s | **380 / 164** | 321 / 138 | 352 / 151 | n/a |
+| First fill of 4 × 10 GB on a raw disk | 100 s | 233 s | 127 s | 92 s, preallocated |
+| qcow2 image extents afterwards | about 900 | 26,371 | 810 | n/a |
+
+On the host, fio on an 8 GiB file, median of three:
+
+| | cetrafs | GFS2 | OCFS2 | LVM (reference) |
+|---|---|---|---|---|
+| 4 KiB write + `fsync`, IOPS (mean `fsync`) | 1,840 (0.52 ms) | 1,843 (0.51 ms) | 1,608 (0.59 ms) | 1,663 (0.57 ms) |
+| Sequential write into new space | **370 MiB/s** | 227 MiB/s | 330 MiB/s | 671 MiB/s, nothing to allocate |
+| Sequential read, and share of the raw device | 5,684 MiB/s, 99% | 5,387 MiB/s, 96% | 5,145 MiB/s, 99% | 5,655 MiB/s, 98% |
+| 4 KiB random read, QD32, IOPS | **112,810** | 80,275 | 71,407 | 96,914 |
+| 4 KiB random write, QD32, IOPS | **22,753** | 22,572 | 18,809 | 21,937 |
+| 4 KiB random 70/30, read / write IOPS | **41,250 / 17,659** | 34,511 / 14,782 | 23,332 / 9,988 | 38,356 / 16,421 |
+| 4 KiB at QD1, read / write IOPS | **2,098 / 1,813** | 1,692 / 1,718 | 1,514 / 1,662 | 1,916 / 1,789 |
+
+On space already allocated, cetrafs runs at the speed of the device: within the spread of raw LVM on random and sequential I/O and on QD1 latency. Among the filesystems it writes new data fastest, and fills a new thin VM disk in about the time LVM writes a preallocated one, in a few hundred extents where GFS2 leaves tens of thousands.
+
+How far to trust it: the four ran one after another over about 11 hours, not interleaved, and the raw device's own speed moved by up to 19% between runs. The VM tests are single runs (cetrafs's, the mean of two), and identical runs on this array have differed by more than 15%, so treat smaller differences there as noise. GFS2 ran without fencing, which doesn't touch the I/O path measured. Several hosts writing at once, failover and metadata-heavy work weren't measured.
 
 ## What the safety checks cost
 

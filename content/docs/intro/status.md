@@ -19,6 +19,15 @@ The current release is **{{< version >}}**. It writes on-disk format **`0x000A`*
 
 Within one format version, nodes running different builds or different kernels can share a volume. A node whose module speaks another format version is refused at mount, so two formats never share a volume.
 
+## What changed in 0.10.6
+
+0.10.6 keeps format `0x000A`, so a 0.10.5 volume mounts as it is and nodes can be upgraded one at a time. It has one change, to `fsync`, and is recommended if programs on the host call `fsync` often. VM disks behave the same either way.
+
+- **`fsync` is nearly four times faster after an overwrite**: one round trip to the array instead of four, 0.52 ms instead of 2.0 ms on an FC array. It still makes the data, the file size and the file's layout crash-safe. What it no longer does by default is make the file's modification time crash-safe: a crash right after an `fsync` can bring back the previous mtime. Closing the file, or normal writeback, still saves it. See [`fsync` and file times](/docs/concepts/journaling/#fsync-and-file-times).
+- **New mount option [`fsynctimes`](/docs/reference/mount-options/#options)**: `fsync` also makes the times crash-safe, as before, for software that depends on an mtime surviving a crash.
+
+0.10.6 passed the full gate and the two-node release suite. The full validation campaign, with KASAN, the crash rig and the fuzzers, was run on 0.10.5: see [The last validation run](/docs/concepts/testing/#the-last-validation-run).
+
 ## What changed in 0.10.5
 
 0.10.5 is a maintenance release: fixes and hardening, no new features. It keeps format `0x000A`, so a 0.10.4 volume mounts as it is and nodes can be upgraded one at a time. It is recommended for every cluster, especially one that grows volumes while they are mounted.
