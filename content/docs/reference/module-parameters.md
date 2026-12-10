@@ -19,9 +19,12 @@ Parameters marked writable can also be changed at runtime under `/sys/module/cet
 |---|---|---|
 | `stale_secs` | 120 | Seconds a peer may be silent before it is treated as dead. The default for every mount. At most 240, and at least 3 × `hb_interval_secs`. Keep production values within 15–240 s, the range `controls` accepts. |
 | `hb_interval_secs` | 15 | Seconds between heartbeats. The default for every mount. Clamped to 1–30; keep production values within 5–30 s. |
-| `auto_defrag` | 1 | Background defragmentation, the default for every mount (`controls` overrides it per mount) |
+| `auto_defrag` | 0 | Background defragmentation, off by default. `1` turns it on for every volume; `controls` can still turn it off for one. |
+| `auto_defrag_min_mib` | 1024 | Files smaller than this many MiB are never defragmented in the background. `0` removes the limit. |
+| `auto_defrag_min_extents` | 1024 | Files with fewer extents than this are never defragmented in the background |
+| `auto_defrag_max_avg_kib` | 1024 | Files whose extents average at least this many KiB are never defragmented in the background. `0` removes the limit. |
 | `auto_defrag_min_pct` | 200 | Fragmentation threshold: a file's extent count as a percentage of the minimum for its size |
-| `auto_defrag_min_extents` | 4 | Files with fewer extents than this are never defragmented in the background |
+| `auto_defrag_interval_secs` | 3600 | Seconds after a background pass before the same file can be queued again, at most 86400 |
 | `auto_defrag_quiet_secs` | 10 | Seconds the background defragmenter leaves alone a file it has just declined |
 | `handback_grace_secs` | 150 | Seconds a Zone Group this node claimed or allocated in keeps its empty Block Groups before handing them back, 30–1800. The default for new mounts; `controls` `handback_grace=` changes it per mount. |
 | `space_wait_secs` | 300 | Seconds an overwrite or a last close waits for a full thin pool before the mount stops. `0` waits forever. |
@@ -31,6 +34,9 @@ Parameters marked writable can also be changed at runtime under `/sys/module/cet
 | `scrub_gap_secs` | 15 | Gap between the scrubber's two confirming passes, 15–3600. Must be longer than any allocation's commit window; it can't be set below 15. |
 | `alloc_run_blocks` | 256 | Blocks reserved ahead of need for each allocation run (1 MiB). `0` disables it. |
 | `alloc_run_max_blocks` | 4096 | The largest run a file that keeps writing sequentially grows to (16 MiB) |
+| `alloc_align_blocks` | 0 | Where new data is placed, taken at mount. `0` aligns it on the device's minimum I/O size, as the device reports it; `1` doesn't align; a power of two up to 256 aligns on that many blocks. `alloc_align_blocks` in [`info`](/docs/reference/procfs/#performance) shows what a mount uses. |
+| `prezero_units` | 128 | Units of space each mount keeps zeroed in the background, ready for first writes into thin images (64 MiB at the default 512 KiB unit). `0` turns it off; at most 1024. The stock is given back before any write is refused for lack of space, and at unmount. |
+| `prezero_idle_secs` | 300 | Seconds an unused zeroed stock is kept before it is freed |
 | `dio_fill_holes` | 1 | An `O_DIRECT` write into a hole or preallocated space stays direct. `0` falls back to a buffered write plus a synchronous flush. See [Performance](/docs/concepts/performance/#direct-writes-into-holes). |
 | `node_uuid` | (unset) | Load-time only. This machine's node identity, as a UUID, in place of the one derived from DMI. Set it on machines that share a DMI UUID: cloned VMs, or boards with placeholder firmware. A placeholder DMI UUID, or a model hash with no serial behind it, is refused as an identity, and the mount then asks for this parameter. See [the Node Registry](/docs/concepts/coordination/#the-node-registry). |
 | `caw_probe` | (unset) | Load-time only, and only a diagnostic: each mount detects CAW by itself. A device to probe for compare-and-write capability; the result goes to `dmesg` and nothing is mounted. |

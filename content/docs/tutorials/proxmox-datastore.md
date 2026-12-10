@@ -105,7 +105,7 @@ Create a VM in the web UI or with `qm create`, with its disk on the `cetrafs` st
 |---|---|---|
 | Format | **raw** | qcow2 fragments badly on any extent-based filesystem |
 | Cache | **None** (`cache=none`) | Direct I/O, Proxmox's default for shared storage and the path cetrafs is tuned for |
-| Async IO | **threads** (`aio=threads`) | Measured 30% faster than `io_uring` on raw and more than 4× faster on qcow2 |
+| Async IO | **Default** (`io_uring`), or `native` | Writes arrive in file order and the image stays in long extents. `threads` lays it down in pieces. |
 | Discard | **on** (`discard=on`) | A guest's TRIM frees space on the volume, and from there on a thin LUN |
 | Preallocation | **off** | Thin images allocate in long contiguous runs and avoid the extent-conversion path |
 | IO thread | on | Recommended for VirtIO SCSI single |
@@ -113,7 +113,7 @@ Create a VM in the web UI or with `qm create`, with its disk on the `cetrafs` st
 For example, for VM 100 with a 32 GiB disk:
 
 ```sh
-qm set 100 --scsihw virtio-scsi-single --scsi0 cetrafs:32,format=raw,iothread=1,aio=threads,discard=on
+qm set 100 --scsihw virtio-scsi-single --scsi0 cetrafs:32,format=raw,iothread=1,discard=on
 ```
 
 The reasons and the measurements behind these settings are in [Configure VM disks for cetrafs](/docs/how-tos/configure-vm-disks/).
@@ -140,7 +140,7 @@ cat /proc/fs/cetrafs/*/info       # free space, Zone Group ownership, counters
 ## What you built
 
 - One LUN, mounted on every Proxmox node and registered as **shared** directory storage.
-- VMs whose disks live directly on cetrafs, using **raw + cache=none + aio=threads**.
+- VMs whose disks live directly on cetrafs, using **raw + cache=none**, with qemu's default `aio`.
 - **Live migration** through `nofilelock`, with Proxmox's cluster layer and HA keeping writers apart.
 
 ## Next

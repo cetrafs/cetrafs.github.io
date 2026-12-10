@@ -107,7 +107,7 @@ toc: true
 
 | Symptom | Likely cause |
 |---|---|
-| Guest much slower than the host | `aio=io_uring`, qcow2, or writes into preallocated space. [Configure VM disks](/docs/how-tos/configure-vm-disks/). |
+| Guest much slower than the host | qcow2, or an image badly fragmented by `aio=threads`. [Configure VM disks](/docs/how-tos/configure-vm-disks/). |
 | `dd if=/dev/zero` in the guest returns instantly, then stalls | qemu `detect_zeroes` is dropping the writes; not the filesystem |
 | Creates and deletes take hundreds of milliseconds | Expected: synchronous metadata over device round trips. [Performance model](/docs/concepts/performance/). |
 | A large copy gets slower as it goes | Check `bg_pick_scan` and `bg_desc_refreshed`; report it with those numbers |

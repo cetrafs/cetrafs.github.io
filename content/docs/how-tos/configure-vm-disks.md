@@ -1,38 +1,38 @@
 ---
 weight: 345
 title: "Configure VM disks for cetrafs"
-description: "Use raw images, cache=none, aio=threads, no preallocation and discard=on for VM disks on cetrafs, and see what each setting is worth."
+description: "Use raw images, cache=none, the default aio mode, no preallocation and discard=on for VM disks on cetrafs, and why aio=threads should be avoided."
 toc: true
 ---
-
-These settings come from measurements on a Proxmox VE 7.0.14 cluster on HPE 3PAR storage over 32 Gb FC. They were taken on the same volume at the same time, with sequential 1 MiB `O_DIRECT` writes:
-
-| Path | Throughput |
-|---|---|
-| Host writing straight to cetrafs | 550–600 MB/s |
-| Guest, raw, `aio=io_uring` | 350 MB/s |
-| Guest, raw, `aio=threads` | **~500 MB/s** |
-| Guest, qcow2, `aio=io_uring` | 90 MB/s |
-| Guest, qcow2, `aio=threads` | **~400 MB/s** |
 
 ## The short version
 
 ```sh
-qm set <vmid> --scsi0 <storage>:<vmid>/<disk>,iothread=1,aio=threads,discard=on
+qm set <vmid> --scsi0 <storage>:<vmid>/<disk>,iothread=1,discard=on
 ```
 
 - **Format:** raw
 - **Cache:** none (`cache=none`, which is `O_DIRECT`)
-- **Async IO:** threads
+- **Async IO:** leave the default, `io_uring`, or use `native`. Not `threads`.
 - **Discard:** on, so a guest's TRIM frees space
 - **Preallocation:** off
 - **IO thread:** on, with the VirtIO SCSI single controller
 
-## Set `aio=threads`
+## Keep the default `aio` mode, avoid `threads`
 
-Proxmox defaults to `aio=io_uring` when the kernel supports it. On this stack (pve 7.0.14, direct I/O) that costs about 30% on raw images and more than 4× on qcow2. The host's own throughput is the same in every case, so the gap is in qemu's I/O submission: cetrafs doesn't advertise non-blocking direct I/O, so `io_uring` hands every request to a worker thread.
+cetrafs gives an `O_DIRECT` write the next blocks of the file's reserved run in the order the writes arrive, which keeps an image in long extents as long as a disk's writes come in file order. qemu's `io_uring` engine, Proxmox's default, and its `native` engine send them that way. The `threads` engine doesn't: several worker threads write one disk at once, slightly out of order, and the image is laid down in pieces.
 
-In the web UI: **VM → Hardware → Hard Disk → Edit → Advanced → Async IO: threads**.
+Measured on an FC array, `qemu-img bench` writing 1 MiB at a time into a new raw image, extents per GiB written:
+
+| `aio` | Queue depth 4 | Queue depth 16 |
+|---|---|---|
+| `io_uring` (default) | 11 | 17 |
+| `native` | 16 | 17 |
+| `threads` | **1,098** | **1,472** |
+
+Reading such an image is no slower. But a file has a limit of about 258,000 extents, and at that rate a disk reaches it at roughly 170–240 GiB, after which writes that need new space fail. On a `nofilelock` mount the [defragmenter](/docs/how-tos/defragment/), which could merge it, doesn't run.
+
+In the web UI: **VM → Hardware → Hard Disk → Edit → Advanced → Async IO: Default (io_uring)**. If a disk was set to `threads` on the advice of an earlier version of this page, set it back. The image keeps the layout it has: to lay it out again, move the disk, or run [`defrag.cetra`](/docs/how-tos/defragment/) on a default mount.
 
 ## Prefer raw images
 

@@ -70,4 +70,8 @@ A leak is the safe direction to fail in: it wastes space. The opposite fault, a 
 
 New blocks are placed right after the file's last extent whenever possible, so sequential writes produce long extents. A raw image written with preallocation off typically has only a handful of extents. When a file does fragment (qcow2 under random I/O is the usual case), the [defragmenter](/docs/how-tos/defragment/) can relocate it online.
 
+New data starts on the device's minimum I/O boundary, as the device reports it at mount: an array that prefers 16 KiB or 64 KiB writes gets runs that begin on one, so random writes inside them don't straddle two of its blocks. Where no aligned run is free, the data is placed anyway. `alloc_align_blocks` in [`info`](/docs/reference/procfs/#performance) shows the alignment a mount uses, and the [module parameter](/docs/reference/module-parameters/) of the same name overrides it.
+
+A first write into a hole of a sparse file takes a 512 KiB unit, zeroed ahead in the background. See [Direct writes into holes](/docs/concepts/performance/#direct-writes-into-holes).
+
 Inode numbers are spread the same way: each node starts its search for a free inode in its own region of the inode bitmap, so creates on different nodes don't compete for the same bitmap sector.

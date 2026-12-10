@@ -46,7 +46,7 @@ Module parameters set the starting value for every new mount:
 
 ```sh
 # /etc/modprobe.d/cetrafs.conf
-options cetrafs stale_secs=150 auto_defrag=1
+options cetrafs stale_secs=150 auto_defrag=1    # auto_defrag is off by default
 ```
 
 The [operator parameters](/docs/reference/module-parameters/#operator-parameters) are meant for production. The timing parameters are clamped to a wider range than `controls` allows, so keep them within the limits above. When experimenting on a production cluster, use `controls`, which enforces them. A value set there lasts until that mount is unmounted.

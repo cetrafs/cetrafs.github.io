@@ -21,14 +21,14 @@ Data path, on HPE 3PAR over 32 Gb FC multipath, amd64 Proxmox nodes:
 | `dd bs=1M iflag=direct` (read) | **1.0–1.2 GB/s** | not measured |
 | `dd bs=1M oflag=sync` | 340–424 MB/s | 241–242 MB/s |
 
-4 KiB random `O_DIRECT` I/O with fio, on an enterprise FC array, one node, a fully written 16 GiB file:
+4 KiB random `O_DIRECT` I/O with fio and `libaio`, on an enterprise FC array, one node, a fully written 16 GiB file:
 
-| Queue depth 16 | `libaio` | `io_uring` |
-|---|---|---|
-| Random write | 29,207 IOPS | 25,451 IOPS |
-| Random read | 47,730 IOPS | 38,381 IOPS |
+| Queue depth 16 | IOPS |
+|---|---|
+| Random write | 29,207 |
+| Random read | 47,730 |
 
-cetrafs doesn't advertise non-blocking direct I/O, so `io_uring` hands every request to a worker thread, which costs 13–20% at depth 16. That is one reason to [avoid `aio=io_uring`](/docs/how-tos/configure-vm-disks/#set-aiothreads) for VM disks.
+Direct reads of one file run side by side: since 0.10.7 they take the file's lock shared, as on ext4 and XFS. Eight jobs reading 4 KiB at random at QD32 from one 8 GiB file made 210,000–224,000 IOPS on an FC array.
 
 Larger and mixed I/O with fio, `O_DIRECT`, on an enterprise FC array, median of three runs in each of two sessions:
 
@@ -96,16 +96,20 @@ The test-only switches stay compiled into the release module, so the module the 
 
 ## Direct writes into holes
 
-qemu with `cache=none` writes a thin VM image with `O_DIRECT`, and the first write to each block of a sparse or preallocated image lands in a hole or in preallocated space. cetrafs keeps those writes direct: a hole is allocated as preallocated space, the data goes straight to the device, and the blocks are marked written only when the write completes, so nothing (a reader, a peer, a crash) can see what they held before. The guest keeps its queue depth. On a 1 Gbit iSCSI node:
+qemu with `cache=none` writes a thin VM image with `O_DIRECT`, and the first write to each block of a sparse or preallocated image lands in a hole or in preallocated space. cetrafs keeps those writes direct, and never lets anything (a reader, a peer, a crash) see what the blocks held before.
 
-| `O_DIRECT` writes | Throughput |
-|---|---|
-| Random 4 KiB into a hole, QD32 | 1,578–1,597 IOPS |
-| Sequential 1 MiB into a hole, QD16 | 94–95 MiB/s (link-bound) |
-| Random 4 KiB into preallocated space, QD32 | 1,291–1,296 IOPS |
-| Random 4 KiB overwrite, for reference | 21,019–21,226 IOPS |
+A first write into a hole takes a whole 512 KiB unit around it. Each mount keeps a stock of units zeroed in the background, so the write takes one that is already zeroed, and the unit goes into the file as written space: the write itself is then a plain overwrite. If the group the allocator is filling has no room for a whole unit, the unit goes to another group instead of being cut into single blocks. A first write into preallocated space marks a 512 KiB unit written at a time, so a guest writing in small scattered pieces doesn't split the extent once per block.
 
-Random writes into holes stay far below overwrites: each one changes the extent tree. A first write into preallocated space marks a 64 KiB unit written at a time, so a guest writing in small scattered pieces doesn't split the extent once per block. Writes smaller than a block (a 512-byte guest sector) wait for each other, as on ext4. `dio_fallbacks` in [`info`](/docs/reference/procfs/#performance) counts direct writes that went through the page cache and should stay at 0.
+Measured on an FC array, fio writing 4 KiB at random, QD32, into a new 8 GiB sparse file:
+
+| | IOPS | p99 latency |
+|---|---|---|
+| One node, the array otherwise idle | 27,100–27,600 | 3.9–4.1 ms |
+| With OCFS2 and GFS2 running the same job on the same array at the same time | 13,400–14,900 (OCFS2: 12,500–14,000) | 6.1–7.2 ms (OCFS2: 8.7–13.8 ms) |
+
+The price is thin space: a scattered 4 KiB first write takes the whole 512 KiB unit, as OCFS2's 1 MiB clusters take a whole cluster. The zeroed stock holds 64 MiB per mount by default (`prezero_units`); it is given back before any write is refused for lack of space, after five idle minutes, and at unmount. `prezero_taken` and `prezero_misses` in [`info`](/docs/reference/procfs/#performance) show how often a first write found a unit ready.
+
+Writes smaller than a block (a 512-byte guest sector) wait for each other, as on ext4. `dio_fallbacks` in [`info`](/docs/reference/procfs/#performance) counts direct writes that went through the page cache and should stay at 0.
 
 ## Zeroing and space reclaim
 
@@ -139,6 +143,8 @@ Since 0.10.3, a direct write into a hole maps the whole request at once, as far 
 
 Tree lookups per GiB fell from about 264,000 to 3,200 for the write, and from 262,144 to 1 for the read: a fragmented image now behaves like an empty one. A buffered write into a hole still looks it up per block, and in the same fragmented file runs at about 270–310 MB/s against 1.2–1.5 GB/s in an empty one; with `cache=none` qemu doesn't take that path. `dio_hole_runs` and `hole_cache_hits` in [`info`](/docs/reference/procfs/#performance) show both mechanisms at work.
 
+Reads of written blocks in such an image don't walk the tree either. Its extent tree's leaves are kept in the order the file was written, so in an image filled at random every leaf covers nearly the whole file. Since 0.10.7 a reader builds a sorted map of every extent, at most 65,536 of them at 32 bytes each, and looks blocks up in it. On an FC array, 8 KiB random reads in a 16 GiB image of 33,000 extents written in random order ran at 60,000–76,000 IOPS from one job and 175,000–209,000 from four. `xmap_hits` and `xmap_builds` in [`info`](/docs/reference/procfs/#performance) show the map at work.
+
 ## Read-only opens
 
 A file opened only for reading holds no lock, but nothing it is reading through can be freed while it has the file open (see [What a reader sees](/docs/concepts/locking/#what-a-reader-sees)). So a reader trusts its cached layout between changes to the file, checking once a second whether one has happened, and buffered reads use readahead. That is how a qcow2 backing file, or a base image shared by linked clones, is read. Reading in 1 MiB `read()` calls on an FC array:
@@ -155,9 +161,11 @@ The design trades metadata speed for coherence without a lock manager. That fits
 
 ## Inside the guest
 
-Most of the gap between a host's throughput and a guest's is qemu configuration, not the filesystem. On the same stack, `aio=threads` against `io_uring` was worth 30% on raw images and more than 4× on qcow2, and qcow2's fragmentation adds to that. See [Configure VM disks for cetrafs](/docs/how-tos/configure-vm-disks/).
+Most of the gap between a host's throughput and a guest's is qemu configuration, not the filesystem. On cetrafs the setting to get right is `aio`: keep qemu's default, `io_uring`, or use `native`. `aio=threads` writes a disk from several threads at once, slightly out of order, and leaves the image in about one extent per MiB written. qcow2's own fragmentation adds to that. See [Configure VM disks for cetrafs](/docs/how-tos/configure-vm-disks/).
 
 ## Benchmarking honestly
+
+To compare cluster filesystems on your own hosts and array, with load on every host at once, use [`bench/cluster`](/docs/how-tos/benchmark-cluster/).
 
 Shared arrays are noisy, and these points have led to wrong conclusions before:
 

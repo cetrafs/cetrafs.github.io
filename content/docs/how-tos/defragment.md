@@ -38,15 +38,36 @@ A `nofilelock` mount has no defragmentation: the background pass is off, and `de
 
 ## Let it run in the background
 
-The background defragmenter queues a file when it is fragmented enough:
+Background defragmentation is **off by default** since 0.10.7. On SSD and on arrays that place blocks themselves, contiguity buys little, and moving a busy image isn't free: under a guest database's load the mover copied the image the VM was still filling, and the load took more than twice as long. `defrag.cetra` works either way.
 
-- its extent count is at least `auto_defrag_min_extents` (default 4), **and**
-- its extent count is at least `auto_defrag_min_pct` percent (default 200%) of the minimum number of extents a file of that size could have.
+To turn it on, set the module parameter, then leave it on or off per volume in `controls`:
 
 ```sh
-echo auto_defrag=on  | sudo tee /proc/fs/cetrafs/<dev>/controls
-echo auto_defrag=off | sudo tee /proc/fs/cetrafs/<dev>/controls
+# /etc/modprobe.d/cetrafs.conf, from the next module load
+options cetrafs auto_defrag=1
 ```
+
+```sh
+echo 1 | sudo tee /sys/module/cetrafs/parameters/auto_defrag   # at once, every mounted volume
+```
+
+```sh
+echo auto_defrag=off | sudo tee /proc/fs/cetrafs/<dev>/controls   # not on this volume
+echo auto_defrag=on  | sudo tee /proc/fs/cetrafs/<dev>/controls
+```
+
+`auto_defrag_active` in `controls` says whether it really runs on that mount, and if not, why.
+
+When it is on, it is meant to be rare. A file is queued only when it is large and badly fragmented, all of these at once:
+
+| Gate | Parameter | Default |
+|---|---|---|
+| At least this size | `auto_defrag_min_mib` | 1024 MiB |
+| At least this many extents | `auto_defrag_min_extents` | 1024 |
+| Extents averaging under this size | `auto_defrag_max_avg_kib` | 1024 KiB |
+| At least this fragmented, as a percentage of the fewest extents its size allows | `auto_defrag_min_pct` | 200% |
+
+After a background pass on a file, whatever its outcome, that file isn't queued again for `auto_defrag_interval_secs` (default 3600).
 
 ## Prevent fragmentation
 

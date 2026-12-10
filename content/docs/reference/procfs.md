@@ -128,6 +128,12 @@ These counters cover the whole module, not one mount.
 | `file_cache_drops`, `file_cache_reconciles` | Times this node dropped a file's cached tree because a peer changed the file, and the reconciles that followed. `drops` running ahead of `reconciles` means files are stuck on the slow, uncached path. |
 | `lock_suspends`, `lock_resumes` | Files whose lock this node suspended with `flock(LOCK_UN)` on a default mount, and took back with `flock(LOCK_EX)` |
 | `defrag_passes`, `defrag_yields` | Defragmentation passes, and passes that stepped aside for an open or a peer |
+| `dio_shared_reads` | `O_DIRECT` reads that took the file's lock shared and ran beside other readers |
+| `xmap_hits`, `xmap_builds` | Lookups answered by a reader's sorted map of the whole extent tree, and maps built. On a fragmented image `hits` should far outnumber `builds`. |
+| `alloc_align_blocks`, `alloc_aligned`, `alloc_align_fallbacks` | The alignment this mount places new data on, in blocks; runs placed on it; and runs placed unaligned because no aligned run was free |
+| `prezero_held` | Units zeroed ahead and ready for first writes into sparse files |
+| `prezero_taken`, `prezero_misses` | First writes that found a zeroed unit ready, and those that had to zero one themselves |
+| `sparse_unit_elsewhere` | First writes whose unit went to another group, because the one being filled had no room for a whole unit |
 
 ## `properties`
 
@@ -173,7 +179,8 @@ Write one `key=value` (or `key value`) per write. Reading the file prints the cu
 | Key | Values | Default | Effect |
 |---|---|---|---|
 | `defrag` | `on`, `off` | `on` | Allow defragmentation at all on this mount, including `defrag.cetra` |
-| `auto_defrag` | `on`, `off` | module `auto_defrag` | The background defragmenter |
+| `auto_defrag` | `on`, `off` | `on` | The background defragmenter on this volume. It runs only if the module parameter `auto_defrag` is on too, which it isn't by default. |
+| `auto_defrag_active` | read-only | | Whether the background defragmenter really runs here: `yes`, or `no` and the reason |
 | `defrag_available` | read-only | | Whether defragmentation can run on this mount: `no` under `nofilelock` |
 | `hb_interval_secs` | 5–30 | 15 | Seconds between this node's heartbeats |
 | `stale_secs` | 15–240, and ≥ 3 × `hb_interval_secs` | 120 | How long a peer may be silent before this node treats it as dead |

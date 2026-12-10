@@ -7,7 +7,7 @@ toc: true
 
 cetrafs is **ready for production use on its target workload**: VM disk images on a shared LUN with atomic COMPARE AND WRITE. The on-disk format, the cluster protocol and the recovery paths are complete, and the list of known open defects is empty.
 
-That claim rests on testing, not on years in the field. Every change goes through nearly 1,000 regression suites, a two-node suite on real SAN storage, crash replay, fuzzing and a KASAN build. The 0.10.5 release alone was checked by more than 7,700 assertions on two architectures, the whole gate again under KASAN, about 79,000 hostile images and a three-node cluster on a Fibre Channel array. [How cetrafs is tested](/docs/concepts/testing/) describes what is tested, how, and how long it takes.
+That claim rests on testing, not on years in the field. Every change goes through more than 1,000 regression suites, a two-node suite on real SAN storage, crash replay, fuzzing and a KASAN build. A release that changes the core paths also gets the full campaign, last run for 0.10.7. For 0.10.5 that was more than 7,700 assertions on two architectures, the whole gate again under KASAN, about 79,000 hostile images and a three-node cluster on a Fibre Channel array. [How cetrafs is tested](/docs/concepts/testing/) describes what is tested, how, and how long it takes.
 
 As with any storage system, keep backups on other storage, and run a multi-node cluster with a cluster manager that can fence hosts.
 
@@ -19,6 +19,22 @@ The current release is **{{< version >}}**. It writes on-disk format **`0x000A`*
 
 Within one format version, nodes running different builds or different kernels can share a volume. A node whose module speaks another format version is refused at mount, so two formats never share a volume.
 
+## What changed in 0.10.7
+
+A speed release: VM disks and databases run faster. It keeps format `0x000A`, so a 0.10.6 volume mounts as it is and nodes can be upgraded one at a time. Nothing to configure.
+
+- **Much faster writes to new or empty VM disks**, also when several hosts create or fill disks at the same time. A first write into a thin image takes a 512 KiB unit that was zeroed ahead in the background. See [Direct writes into holes](/docs/concepts/performance/#direct-writes-into-holes).
+- **Faster reads of large, fragmented VM disks.** A reader looks blocks up in a sorted map of the whole file, and direct reads of one file no longer wait for each other.
+- **Faster random writes on arrays that state their preferred block size.** New data starts on the device's minimum I/O boundary.
+- **Background defragmentation is off by default.** It could slow a busy VM down. Turn it on only if you need it; when on, it touches only large, badly fragmented files, and rarely. See [Defragment a file](/docs/how-tos/defragment/#let-it-run-in-the-background).
+- **Fix: a nearly full volume could say "no space left" too early.**
+- **`fsck.cetra` and `growfs.cetra` claim the volume as safely as the kernel** when it sits on a slice of a LUN.
+- **New: a cluster benchmark** that runs on every host at once, to compare cluster filesystems on your own hardware. See [Benchmark cluster filesystems](/docs/how-tos/benchmark-cluster/).
+
+**VM disks: keep qemu's default `aio`.** Earlier versions of this documentation recommended `aio=threads`. It lays an image down in pieces, about one extent per MiB, and a disk filled that way can reach the per-file extent limit at around 200 GiB. Use the default, `io_uring`, or `native`. See [Configure VM disks](/docs/how-tos/configure-vm-disks/#keep-the-default-aio-mode-avoid-threads).
+
+0.10.7 ran the full validation again: the gate under both data placements, KASAN, the crash rig, the fuzzers, the soak, COMPARE AND WRITE on the FC array and the two-node release suite. See [How cetrafs is tested](/docs/concepts/testing/#the-last-validation-run).
+
 ## What changed in 0.10.6
 
 0.10.6 keeps format `0x000A`, so a 0.10.5 volume mounts as it is and nodes can be upgraded one at a time. It has one change, to `fsync`, and is recommended if programs on the host call `fsync` often. VM disks behave the same either way.
@@ -26,7 +42,7 @@ Within one format version, nodes running different builds or different kernels c
 - **`fsync` is nearly four times faster after an overwrite**: one round trip to the array instead of four, 0.52 ms instead of 2.0 ms on an FC array. It still makes the data, the file size and the file's layout crash-safe. What it no longer does by default is make the file's modification time crash-safe: a crash right after an `fsync` can bring back the previous mtime. Closing the file, or normal writeback, still saves it. See [`fsync` and file times](/docs/concepts/journaling/#fsync-and-file-times).
 - **New mount option [`fsynctimes`](/docs/reference/mount-options/#options)**: `fsync` also makes the times crash-safe, as before, for software that depends on an mtime surviving a crash.
 
-0.10.6 passed the full gate and the two-node release suite. The full validation campaign, with KASAN, the crash rig and the fuzzers, was run on 0.10.5: see [The last validation run](/docs/concepts/testing/#the-last-validation-run).
+0.10.6 passed the full gate and the two-node release suite.
 
 ## What changed in 0.10.5
 
@@ -95,7 +111,7 @@ Every module change since 0.10.4 came with a suite that reproduces the fault and
 - **iSCSI**: a commodity iSCSI LUN under a three-node amd64 Proxmox VE cluster.
 - **Loop devices**, for the single-node gate.
 
-The last validation, on 0.10.5, passed 7,766 assertions in the full gate on amd64, the whole gate again under KASAN on arm64 with no report, every one of 1,054 crash points, about 79,000 hostile images with no finding, and 457 assertions in the two-node release suite on a three-node FC multipath rig. [How cetrafs is tested](/docs/concepts/testing/#the-last-validation-run) has the details.
+The full validation was last run on 0.10.7. The last one written up stage by stage, on 0.10.5, passed 7,766 assertions in the full gate on amd64, the whole gate again under KASAN on arm64 with no report, every one of 1,054 crash points, about 79,000 hostile images with no finding, and 457 assertions in the two-node release suite on a three-node FC multipath rig. [How cetrafs is tested](/docs/concepts/testing/#the-last-validation-run) has the details.
 
 ## Out of scope
 

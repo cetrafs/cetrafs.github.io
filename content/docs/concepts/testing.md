@@ -14,7 +14,7 @@ To run the suites yourself, see [Run the test suites](/docs/how-tos/run-tests/).
 
 | What | Count |
 |---|---|
-| Regression suites in the gate (`make check`) | **989**: 896 against a mounted kernel module, 93 against the tools alone |
+| Regression suites in the gate (`make check`) | **1,005**: 912 against a mounted kernel module, 93 against the tools alone |
 | Assertions per full run | **about 7,750**, all of which must pass |
 | Suites with a negative control | about **five in six** kernel suites prove they fail without the protection they test |
 | Fault switches in the module | **767** test-only switches, each removing exactly one protection |
@@ -41,7 +41,7 @@ The full gate is long because almost every suite builds its own volume from scra
 ## What a change has to pass
 
 1. **Its own suite, failing first.** A fix comes with a suite that reproduces the fault. The fix is then removed, or its test switch flipped, and the suite must fail. A check that has never been seen to fail doesn't count as coverage.
-2. **The full gate.** All 989 suites. Nothing ships on a red gate. A change to the userspace tools gets the whole gate too, because almost every kernel suite runs `mkfs` and `fsck`.
+2. **The full gate.** All 1,005 suites. Nothing ships on a red gate. A change to the userspace tools gets the whole gate too, because almost every kernel suite runs `mkfs` and `fsck`.
 3. **The source checks.** 166 rules read from the code itself, below.
 4. **The two-node suite on real hardware.** The only tier with real COMPARE AND WRITE, real cross-node caching and real node death.
 5. **The release matrix.** Crash rig, fuzzers, soak, a KASAN build, and the suites again under `nofilelock`, other geometries and a small journal.
@@ -136,7 +136,13 @@ Several classes of bug in the project's history were unreachable without it. Tha
 
 ## The last validation run
 
-On 0.10.5, November 2026. The module that shipped is the one tested: the last change to it, a one-line kernel fix this campaign found, was followed by the suites it touches, on both architectures. Since 0.10.4 the module and tools changed by about 8,700 lines and the tests grew by about 7,900.
+0.10.7, December 2026, ran the full set again: the gate split across three machines twice, once with data placed on the device's I/O boundary (the default) and once with it forced, so every suite ran under both placements; a KASAN run; the crash rig; the fuzzers; the soak; COMPARE AND WRITE on the FC array; and the two-node release suite. A final gate, half of it under KASAN, ran after the last change to the tools. As for 0.10.5, the multipath suite that needs two disposable LUNs wasn't run; that code hasn't changed since.
+
+The detailed results below are from the campaign on 0.10.5, the last one written up stage by stage.
+
+### 0.10.5
+
+November 2026. The module that shipped is the one tested: the last change to it, a one-line kernel fix this campaign found, was followed by the suites it touches, on both architectures. Since 0.10.4 the module and tools changed by about 8,700 lines and the tests grew by about 7,900.
 
 | Stage | Result |
 |---|---|
@@ -150,8 +156,6 @@ On 0.10.5, November 2026. The module that shipped is the one tested: the last ch
 | Two-node release suite, three nodes on one FC multipath LUN | **56 scenarios, 457 assertions, 0 failed**, among them a hypervisor storm of 12,762 operations with the device pulled from nodes, and 7,500 random namespace operations with every block accounted for |
 | Further cluster scenarios, a 30-minute hypervisor storm under `nofilelock`, and longer namespace fuzzing | All passed |
 | Live grow, after the fix | All 29 grow suites, 363 assertions, and the live-grow crash rig |
-
-0.10.6 changes one function, in `fsync`. It passed the full gate and the two-node release suite again before release.
 
 **What it found.** One kernel bug: during a live grow, on a slow host, the grow's claim could go about 10 seconds without renewal against a 15-second limit, so another node could take it for dead. A fast machine never hits that window; the KASAN VM did. It is fixed, and the suite now fails with the old code. The rest were six faults in tests and the cluster harness, all fixed. The longest chase was a cluster failure under `nofilelock` that turned out to be the kernel correctly refusing a second writer on one file; the fuzzer now accepts that refusal only when the kernel logged it for that file.
 
