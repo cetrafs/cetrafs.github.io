@@ -25,15 +25,14 @@ On **node A**, run a capability probe. It reads the device's capabilities, write
 
 ```sh
 # node A
-sudo modprobe cetrafs caw_probe=/dev/sdb
-sudo dmesg | grep 'caw probe'
-sudo rmmod cetrafs
+sudo modprobe cetrafs
+sudo caw-probe.cetra /dev/sdb
 ```
 
 You should see something like this:
 
 ```text
-cetrafs: caw probe: /dev/sdb -> class=scsi logical_block_size=512 max_caw_blocks=1 (atomic CAW available)
+/dev/sdb -> class=scsi logical_block_size=512 max_caw_blocks=1 (atomic CAW available)
 ```
 
 `max_caw_blocks=1` or higher means the array performs atomic compare-and-write, and that is what lets two hosts share the volume safely. If it reads `0`, stop here: this LUN can only ever be mounted by one host at a time. See [Check a LUN for atomic CAW](/docs/how-tos/check-caw/).

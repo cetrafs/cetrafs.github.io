@@ -32,6 +32,8 @@ Measured on an FC array, `qemu-img bench` writing 1 MiB at a time into a new raw
 
 Reading such an image is no slower. But a file has a limit of about 258,000 extents, and at that rate a disk reaches it at roughly 170–240 GiB, after which writes that need new space fail. On a `nofilelock` mount the [defragmenter](/docs/how-tos/defragment/), which could merge it, doesn't run.
 
+`io_uring` is also the fastest mode on cetrafs. An overwrite of a disk's existing data, the steady state of a VM, runs straight from qemu's submitting thread instead of waiting for a helper thread. Inside a guest on an FC array, against the same disks on `threads`, a 16-writer mail delivery test ran at 1,811–1,882 messages a second against 1,415–1,477, and pgbench read-write at 8,066–8,195 tps against 6,828–7,201. See [Performance](/docs/concepts/performance/#measured).
+
 In the web UI: **VM → Hardware → Hard Disk → Edit → Advanced → Async IO: Default (io_uring)**. If a disk was set to `threads` on the advice of an earlier version of this page, set it back. The image keeps the layout it has: to lay it out again, move the disk, or run [`defrag.cetra`](/docs/how-tos/defragment/) on a default mount.
 
 ## Prefer raw images

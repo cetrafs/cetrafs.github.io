@@ -11,13 +11,14 @@ Write one `key=value` per write to the mount's `controls` file:
 
 ```sh
 C=/proc/fs/cetrafs/<dev>/controls
-echo defrag=off          | sudo tee $C    # no defragmentation at all on this mount
-echo auto_defrag=off     | sudo tee $C    # only stop the background defragmenter
-echo hb_interval_secs=10 | sudo tee $C
-echo stale_secs=150      | sudo tee $C
-echo discard=off         | sudo tee $C    # no automatic UNMAP, and no fstrim
-echo inline_discard=on   | sudo tee $C    # UNMAP freed space as it is freed
-cat $C                                     # read back the current values
+echo defrag_enabled=off       | sudo tee $C    # no defragmentation at all on this mount
+echo defrag_auto_enabled=off  | sudo tee $C    # only stop the background defragmenter
+echo hb_interval_secs=10      | sudo tee $C
+echo stale_secs=150           | sudo tee $C
+echo discard=off              | sudo tee $C    # no automatic UNMAP, and no fstrim
+echo inline_discard=on        | sudo tee $C    # UNMAP freed space as it is freed
+echo handback_discard_mib=1024 | sudo tee $C   # UNMAP at most 1 GiB of emptied groups per heartbeat
+cat $C                                          # read back the current values
 ```
 
 A write that can't be parsed, or that is out of range, changes nothing, and a warning goes to `dmesg`. A successful change is logged at info level.

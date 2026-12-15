@@ -49,6 +49,7 @@ toc: true
 |---|---|---|
 | `EBUSY` | The device has no atomic CAW and another node already has it mounted | Single-node only. [Check CAW](/docs/how-tos/check-caw/). |
 | `EIO`, `dm path: /sys/block/… cannot be read` in `dmesg` | On a multipath device, cetrafs couldn't read `/sys` to find the SCSI path, so it can't tell whether the LUN has atomic CAW. It refuses rather than mount single-node | Check that `/sys` is mounted and readable in PID 1's root, then mount again |
+| A VM fails to open its disk with `EIO` on a host with more than four multipath volumes, and those volumes log a path line on every heartbeat | Fixed in 0.11.1. Before it, the module cached compare-and-write paths for four multipath volumes only, and a process limited to its own devices (qemu under libvirt) was refused the path lookup the fifth and later volumes needed | Upgrade to 0.11.1. A path that can't be used is now logged once, with the reason |
 | `EBUSY`, `is being repaired right now` in `dmesg` | An `fsck.cetra -r` or `growfs.cetra` is working on the volume | Wait for it to finish. A claim left by a killed tool is reaped once it is no longer renewed. |
 | `EBUSY`, `another machine has the same node UUID` in `dmesg` | Two machines share a DMI UUID, typically cloned VMs | Give one its own identity: `options cetrafs node_uuid=<uuid>`. See [the Node Registry](/docs/concepts/coordination/#the-node-registry). |
 | Refused, `node_uuid` named in `dmesg` | The firmware's DMI UUID is a placeholder, or there is no serial to tell machines apart | Set `node_uuid` on that machine |

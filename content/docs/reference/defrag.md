@@ -32,7 +32,7 @@ A first open of the file on this node, or a request from another node that wants
 | Condition | Message |
 |---|---|
 | Another node has the file open | `held open for write by another node` |
-| `defrag=off` in the mount's [`controls`](/docs/reference/procfs/#controls), or more extents than the mover takes | `defragmentation not supported here` |
+| `defrag_enabled=off` in the mount's [`controls`](/docs/reference/procfs/#controls), or more extents than the mover takes | `defragmentation not supported here` |
 | The path isn't on a cetrafs mount | `not on a cetrafs mount` |
 
 `defrag_available` in `controls` says whether defragmentation can run on that mount.
@@ -47,4 +47,4 @@ A first open of the file on this node, or a request from another node that wants
 
 ## Background defragmentation
 
-The module can also defragment in the background. It is **off by default** (module parameter `auto_defrag=0`); `defrag.cetra` works either way. When it is on, a file is queued only when it is at least `auto_defrag_min_mib` in size, has at least `auto_defrag_min_extents` extents averaging under `auto_defrag_max_avg_kib`, and its extent count is at least `auto_defrag_min_pct` percent of the minimum for its size. After a pass, the file waits `auto_defrag_interval_secs` before it can be queued again. See [Defragment a file](/docs/how-tos/defragment/#let-it-run-in-the-background), the [module parameters](/docs/reference/module-parameters/), and the `auto_defrag` and `auto_defrag_active` keys in [`controls`](/docs/reference/procfs/#controls).
+The module can also defragment in the background. It is **off by default** (module parameter `auto_defrag=0`); `defrag.cetra` works either way. When it is on, a file is queued only when it is at least `auto_defrag_min_mib` in size, has at least `auto_defrag_min_extents` extents averaging under `auto_defrag_max_avg_kib`, and its extent count is at least `auto_defrag_min_pct` percent of the minimum for its size. After a pass, the file waits `auto_defrag_interval_secs` before it can be queued again. A pass keeps its own disk activity between a floor and a ceiling derived from what the disk has been seen to do, so it can't crowd out the VMs; `defrag.cetra` has no such limit. See [Defragment a file](/docs/how-tos/defragment/#let-it-run-in-the-background), the [module parameters](/docs/reference/module-parameters/), and the `defrag_auto_enabled` and `defrag_auto_active` keys in [`controls`](/docs/reference/procfs/#controls).

@@ -14,17 +14,17 @@ To run the suites yourself, see [Run the test suites](/docs/how-tos/run-tests/).
 
 | What | Count |
 |---|---|
-| Regression suites in the gate (`make check`) | **1,005**: 912 against a mounted kernel module, 93 against the tools alone |
-| Assertions per full run | **about 7,750**, all of which must pass |
+| Regression suites in the gate (`make check`) | **1,033**: 935 against a mounted kernel module, 98 against the tools alone |
+| Assertions per full run | **8,158**, all of which must pass |
 | Suites with a negative control | about **five in six** kernel suites prove they fail without the protection they test |
-| Fault switches in the module | **767** test-only switches, each removing exactly one protection |
-| Two-node scenarios on real shared storage | **70**, on Fibre Channel multipath and iSCSI LUNs |
-| Mechanical checks on the source code | **166** |
-| Bug classes on file | **61**, each audited across the whole source tree |
+| Fault switches in the module | **900** test-only switches, each removing one protection, injecting one fault or stalling one step to widen a race. A release build refuses them. |
+| Two-node scenarios on real shared storage | **62**, on Fibre Channel multipath and iSCSI LUNs; the release suite runs 53 of them |
+| Mechanical checks on the source code | **209** |
+| Bug classes on file | **62**, each audited across the whole source tree |
 | Faults `fsck.cetra` can name | **118** errors, each injected one at a time by a suite |
 | Crash-consistency scenarios | 8, replaying every write up to an arbitrary cut |
 | Fuzz campaigns per release | 4: hostile images against `fsck` and the mount, blind and field-aware |
-| Performance invariants | 22, each guarded by a test that counts operations |
+| Performance entries | **45**, each measured on real SAN hardware; the rules among them are guarded by tests that count operations |
 | Known open defects | **none** |
 
 ## How long it takes
@@ -41,8 +41,8 @@ The full gate is long because almost every suite builds its own volume from scra
 ## What a change has to pass
 
 1. **Its own suite, failing first.** A fix comes with a suite that reproduces the fault. The fix is then removed, or its test switch flipped, and the suite must fail. A check that has never been seen to fail doesn't count as coverage.
-2. **The full gate.** All 1,005 suites. Nothing ships on a red gate. A change to the userspace tools gets the whole gate too, because almost every kernel suite runs `mkfs` and `fsck`.
-3. **The source checks.** 166 rules read from the code itself, below.
+2. **The full gate.** All 1,033 suites. Nothing ships on a red gate. A change to the userspace tools gets the whole gate too, because almost every kernel suite runs `mkfs` and `fsck`.
+3. **The source checks.** 209 rules read from the code itself, below.
 4. **The two-node suite on real hardware.** The only tier with real COMPARE AND WRITE, real cross-node caching and real node death.
 5. **The release matrix.** Crash rig, fuzzers, soak, a KASAN build, and the suites again under `nofilelock`, other geometries and a small journal.
 
@@ -132,13 +132,30 @@ Several classes of bug in the project's history were unreachable without it. Tha
 
 - **The configuration matrix** runs a slice of the kernel suites under `nofilelock`, 1 GiB Block Groups, four Zone Groups and an 8 MiB journal. `nofilelock` changes cluster semantics, not just tuning, and has produced two families of bugs.
 - **The soak** runs `fsx`, `fsstress` and the content oracle in their long modes, unattended, with `fsck` after every round, and fails on any anomalous round.
-- **Performance is a tested property.** A loop device serves "uncached" reads from the host's memory and has no compare-and-write, so a timing test on it measures nothing. Instead, 22 invariants (a checksum, a lock or a device read kept off a path that runs tens of thousands of times a second) are each guarded by a test that counts operations rather than timing them, and each was measured on real SAN hardware.
+- **Performance is a tested property.** A loop device serves "uncached" reads from the host's memory and has no compare-and-write, so a timing test on it measures nothing. Instead, the invariants (a checksum, a lock or a device read kept off a path that runs tens of thousands of times a second) are each guarded by a test that counts operations rather than timing them, and each was measured on real SAN hardware.
 
 ## The last validation run
 
-0.10.7, December 2026, ran the full set again: the gate split across three machines twice, once with data placed on the device's I/O boundary (the default) and once with it forced, so every suite ran under both placements; a KASAN run; the crash rig; the fuzzers; the soak; COMPARE AND WRITE on the FC array; and the two-node release suite. A final gate, half of it under KASAN, ran after the last change to the tools. As for 0.10.5, the multipath suite that needs two disposable LUNs wasn't run; that code hasn't changed since.
+### 0.11.1
 
-The detailed results below are from the campaign on 0.10.5, the last one written up stage by stage.
+December 2026, on three amd64 Proxmox VE nodes on kernel 7.3.6, with the KASAN run on an arm64 machine on kernel 7.2.11.
+
+| Stage | Result |
+|---|---|
+| Full gate, 1,026 suites, twice: with data on the device's I/O boundary (the default) and with it forced | **8,158 assertions** per run. One suite failed once in the two: its sampler read a lock as free during a legitimate release and restart, and took it for the fault it watches for. The suite was corrected and its negative control proved again. |
+| Full gate on a KASAN kernel | **0 KASAN reports.** Three suites that shorten a node's lease to about 2 s were outrun by a heavy fill under the sanitizer; each passes alone, at that lease and at a wider one. |
+| After the last kernel change (a compare-and-write that only loses races retries for up to a second instead of a fixed count): the full gate again, once on three iSCSI nodes and once on a KASAN kernel | **8,145 and 8,131 assertions, 0 failed, 0 KASAN reports**; the two-node release suite again, 53 of 53 |
+| COMPARE AND WRITE on an enterprise FC array, through device-mapper | **1,600 of 1,600** contended swaps correct; about 2,000 lost a race and retried |
+| Two-node release suite, three nodes on one FC multipath LUN | **53 scenarios, 505 cross-node assertions.** Three scenarios failed on their own expectations, one new in this release and two that this release's changes had outdated, and passed on the rig once corrected. |
+| Crash rig, both halves | Passed |
+| Fuzzing `fsck`, blind and field-aware | 3,000 + 3,000 images, 0 findings |
+| Fuzzing the mount, blind and field-aware | 300 + 300 images, 0 findings |
+| Soak, a full `fsck` after every round | 200 rounds clean |
+| A sparse file at the 1 EiB limit | Passed |
+
+Every failure in the run was in a test, not in the filesystem, and each corrected test passed when run again. Not repeated for this release: the endianness check, since the on-disk format didn't change, and the multipath suite that needs two disposable LUNs.
+
+The 0.10.5 campaign below is the most detailed write-up of an earlier release.
 
 ### 0.10.5
 

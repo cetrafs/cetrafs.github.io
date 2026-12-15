@@ -36,6 +36,10 @@ Writing to `controls` needs `CAP_SYS_ADMIN`, whatever the file's mode bits say.
 | `sb_copy` | `ok`, `stale` or `bad`: the copy of block 0 at block 2048, as found at mount. `stale` or `bad` means `fsck.cetra -r` should rewrite it at the next maintenance window. |
 | `volume_uuid` | The volume's UUID, the same on every node. Also reported as the filesystem UUID and in `statfs`'s `f_fsid`. |
 | `max_file_size_bytes` | The largest file the format allows: 1 EiB |
+| `write_cache` | `write back` or `write through`: the device's write cache, as the kernel sees it. With `write back` every `fsync` and metadata commit waits for a cache flush. The mount logs it too. |
+| `sparse_unit_blocks` | The [sparse unit](/docs/reference/mount-options/#the-sparse-unit) in force, in blocks: 16 is 64 KiB, 128 is 512 KiB |
+| `sparse_unit_source` | Where that unit came from: `option`, `volume`, `rotational` or `nonrotational` |
+| `sparse_unit_volume_blocks` | The unit stored on the volume, in blocks; `0` means auto |
 
 ### Geometry and space
 
@@ -107,6 +111,10 @@ These counters cover the whole module, not one mount.
 | `trim_leaked_blocks` | Blocks held back because an `fstrim` UNMAP failed in a way that may still execute. The scrubber returns them after `trim_quarantine_secs`. |
 | `trim_quarantined` | Blocks currently in that quarantine |
 | `trim_held_zone_groups` | Zone Groups this node took over and keeps from the scrubber for the quarantine, because the previous owner's hold was lost with it |
+| `discard_handback_capped` | Heartbeats that held emptied Block Groups back for the next one because they had reached `handback_discard_mib` |
+| `zscan_marks` | Images marked because a guest trimmed them while another node had them open |
+| `zscan_passes`, `zscan_done`, `zscan_stopped` | Zero scans started, finished, and stopped by another node's open or an unmount |
+| `zscan_freed_blocks`, `zscan_kept_blocks` | Blocks a zero scan gave back, and blocks it found zero but that were written before it could free them |
 | `inline_discard_queued`, `inline_discard_cmds`, `inline_discard_blocks`, `inline_discard_dropped` | The `-o discard` queue: runs queued, commands and blocks sent, and runs dropped because the queue was full. `fstrim` still finds dropped space. |
 | `space_waits` | Overwrites that waited because the array had no space for them: a full thin pool, or a snapshot's copy-on-write |
 | `close_space_waits` | Last closes that waited for space to write what they still held |
@@ -128,6 +136,10 @@ These counters cover the whole module, not one mount.
 | `file_cache_drops`, `file_cache_reconciles` | Times this node dropped a file's cached tree because a peer changed the file, and the reconciles that followed. `drops` running ahead of `reconciles` means files are stuck on the slow, uncached path. |
 | `lock_suspends`, `lock_resumes` | Files whose lock this node suspended with `flock(LOCK_UN)` on a default mount, and took back with `flock(LOCK_EX)` |
 | `defrag_passes`, `defrag_yields` | Defragmentation passes, and passes that stepped aside for an open or a peer |
+| `defrag_peak_iops`, `defrag_budget_iops`, `defrag_floor_iops` | The most this node has seen the device do since the mount, and the background defragmenter's ceiling and floor derived from it |
+| `defrag_steps`, `defrag_step_us`, `defrag_throttle_us`, `defrag_busy_us`, `defrag_backoffs` | Background moves made, time spent moving, time held to the ceiling, time held to the floor, and moves sent to the floor because the device answered slowly |
+| `dio_nowait_writes`, `nowait_punts` | `O_DIRECT` requests from io_uring served on the submitting thread, and those handed to a worker. On a VM disk using io_uring, `dio_nowait_writes` should carry most of the overwrites. |
+| `cv_batches`, `cv_batched` | Batches of first writes into preallocated space converted together, and the writes they held |
 | `dio_shared_reads` | `O_DIRECT` reads that took the file's lock shared and ran beside other readers |
 | `xmap_hits`, `xmap_builds` | Lookups answered by a reader's sorted map of the whole extent tree, and maps built. On a fragmented image `hits` should far outnumber `builds`. |
 | `alloc_align_blocks`, `alloc_aligned`, `alloc_align_fallbacks` | The alignment this mount places new data on, in blocks; runs placed on it; and runs placed unaligned because no aligned run was free |
@@ -178,17 +190,20 @@ Write one `key=value` (or `key value`) per write. Reading the file prints the cu
 
 | Key | Values | Default | Effect |
 |---|---|---|---|
-| `defrag` | `on`, `off` | `on` | Allow defragmentation at all on this mount, including `defrag.cetra` |
-| `auto_defrag` | `on`, `off` | `on` | The background defragmenter on this volume. It runs only if the module parameter `auto_defrag` is on too, which it isn't by default. |
-| `auto_defrag_active` | read-only | | Whether the background defragmenter really runs here: `yes`, or `no` and the reason |
-| `defrag_available` | read-only | | Whether defragmentation can run on this mount: `no` under `nofilelock` |
+| `defrag_enabled` | `on`, `off` | `on` | Allow defragmentation at all on this mount, including `defrag.cetra` |
+| `defrag_auto_enabled` | `on`, `off` | `on` | The background defragmenter on this volume. It runs only if the module parameter `auto_defrag` is on too, which it isn't by default. |
+| `defrag_auto_active` | read-only | | Whether the background defragmenter really runs here: `yes`, or `no` and the reason |
+| `defrag_available` | read-only | | Whether a `defrag.cetra` run would be accepted on this mount: `no` under `nofilelock` |
 | `hb_interval_secs` | 5–30 | 15 | Seconds between this node's heartbeats |
 | `stale_secs` | 15–240, and ≥ 3 × `hb_interval_secs` | 120 | How long a peer may be silent before this node treats it as dead |
 | `handback_grace` | 30–1800 | 150, or module `handback_grace_secs` | Seconds a Zone Group this node claimed or allocated in keeps its empty Block Groups before handing them back. Read back as `handback_grace_secs`. Space only: no effect on safety. |
 | `discard` | `on`, `off` | `on`, or `off` with `nodiscard` | UNMAP an emptied Block Group as it goes back to the pool, and allow `fstrim` |
 | `inline_discard` | `on`, `off` | `off`, or `on` with `-o discard` | UNMAP freed space as it is freed. Needs `discard` on too. |
 | `discard_supported` | read-only | | Whether the device takes discards at all |
+| `handback_discard_mib` | `0` or more | 4096, or module `handback_discard_mib` | MiB of emptied Block Groups one heartbeat may UNMAP; the rest go on the following heartbeats. `0` removes the cap. |
 | `shutdown` | read: `yes`, `no` | | Whether this mount has stopped |
+
+Until 0.11.1 the defragmentation switches were called `defrag` and `auto_defrag`, and `defrag_auto_active` was `auto_defrag_active`. The old names are refused, so update any script that writes them.
 
 Timing is per node. Each node advertises its own heartbeat rate and stale window, and its peers judge it by those, so the values don't have to match across the cluster.
 

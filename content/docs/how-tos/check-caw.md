@@ -9,7 +9,17 @@ cetrafs coordinates cluster nodes only through atomic **SCSI COMPARE AND WRITE**
 
 ## Run the probe
 
-The probe opens the device read-only, reports what it can do, and mounts nothing. It is only a diagnostic: you don't need `caw_probe=` to use cetrafs, because every mount detects CAW support by itself, and a plain `modprobe cetrafs`, or no `modprobe` at all, is enough.
+The probe reads what the device can do, writes nothing, and mounts nothing. It is only a diagnostic: every mount detects CAW support by itself.
+
+```sh
+sudo modprobe cetrafs
+sudo caw-probe.cetra /dev/sdb
+echo $?
+```
+
+[`caw-probe.cetra`](/docs/reference/caw-probe/) runs the loaded module's own probe, path by path on a multipath device, so its answer is the one a mount will reach. The module stays loaded and mounted volumes keep running, so you can probe a new LUN on a host that is already in production. It prints the module's verdict and exits `0` if the device offers atomic CAW, `1` if it doesn't, and `2` if it couldn't decide.
+
+With a module older than 0.11.1, which can't probe on demand, load it with the probe instead, on a host with no volume mounted:
 
 ```sh
 sudo modprobe cetrafs caw_probe=/dev/sdb
@@ -17,7 +27,7 @@ sudo dmesg | grep 'caw probe'
 sudo rmmod cetrafs
 ```
 
-If the module is already loaded because a volume is mounted, you can't reload it with a probe. Read the same information from the mounted volume instead:
+For a volume that is already mounted, `properties` shows what the mount found:
 
 ```sh
 grep caw /proc/fs/cetrafs/*/properties
@@ -26,8 +36,10 @@ grep caw /proc/fs/cetrafs/*/properties
 ## Read the result
 
 ```text
-cetrafs: caw probe: /dev/sdb -> class=scsi logical_block_size=512 max_caw_blocks=1 (atomic CAW available)
+/dev/sdb -> class=scsi logical_block_size=512 max_caw_blocks=1 (atomic CAW available)
 ```
+
+In the kernel log the same line starts with `cetrafs: caw probe:`.
 
 | Result | Meaning |
 |---|---|
@@ -42,8 +54,8 @@ cetrafs: caw probe: /dev/sdb -> class=scsi logical_block_size=512 max_caw_blocks
 On a multipath device with no volume yet, the result names the paths it asked:
 
 ```text
-cetrafs: caw probe: /dev/mapper/mpatha: path sdc -> class=scsi max_caw_blocks=1
-cetrafs: caw probe: /dev/mapper/mpatha -> class=scsi logical_block_size=512 max_caw_blocks=1 (atomic CAW available; no cetrafs volume on it yet, so a mount checks that the path maps it 1:1 before sending CAW down it)
+/dev/mapper/mpatha: path sdc -> class=scsi max_caw_blocks=1
+/dev/mapper/mpatha -> class=scsi logical_block_size=512 max_caw_blocks=1 (atomic CAW available; no cetrafs volume on it yet, so a mount checks that the path maps it 1:1 before sending CAW down it)
 ```
 
 ## Check every node

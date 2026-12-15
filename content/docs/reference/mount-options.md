@@ -1,7 +1,7 @@
 ---
 weight: 520
 title: "Mount options"
-description: "The cetrafs mount options, the read-only observer mode, the cluster-wide file-lock mode, discard, fcntl locks, what a stopped mount does, and remount rules."
+description: "The cetrafs mount options, the read-only observer mode, the cluster-wide file-lock mode, discard, the sparse unit, fcntl locks, what a stopped mount does, and remount rules."
 toc: true
 ---
 
@@ -19,6 +19,7 @@ mount -t cetrafs [-o OPTIONS] <dev> <mountpoint>
 | `discard` | Give freed space back to the device as it is freed, in the background, batched. Off by default. See [Return free space to a thin LUN](/docs/how-tos/reclaim-thin-space/). |
 | `nodiscard` | Send no UNMAP at all: neither the automatic one when a Block Group empties, which is on by default, nor `discard`. `fstrim` then answers "not supported". |
 | `fsynctimes` | Makes a full `fsync` also make the file's times (mtime, atime) crash-safe. Off by default: `fsync` then leaves a change that is only the times to writeback, as `fdatasync` does, and costs one device round trip instead of four. Data, size and layout are crash-safe either way. Per node. See [`fsync` and file times](/docs/concepts/journaling/#fsync-and-file-times). |
+| `sparse_unit=64`, `512`, `auto` | How much a first write into a hole or into preallocated space allocates at once, in KiB. `auto` (the default) takes 64 KiB on a spinning disk and 512 KiB otherwise. Stored on the volume when no other node has it mounted. See [below](#the-sparse-unit). |
 | `localposixlocks` | Grant `fcntl` byte-range locks on this node only, instead of refusing them. For a stock qemu's image locking. See [below](#fcntl-byte-range-locks). |
 | `errors=stop` *(default)*, `errors=panic` | What the mount does when it no longer knows what is on the device: a metadata write the device refused, a compare-and-write whose outcome can't be decided, or what this node holds contradicting what it reads. `stop` [stops the mount](#what-a-stopped-mount-does). `panic` panics the machine, for a node a hardware watchdog reboots; it also panics on a fence, an expired lease and a lost device. There is no `continue`. |
 | `corruption=isolate` *(default)*, `corruption=stop` | What damaged metadata does. `isolate` refuses every write to the file or directory it was found in (`EUCLEAN`, "Structure needs cleaning"), counts it in [`info`](/docs/reference/procfs/#state), marks the volume as needing `fsck`, and keeps the rest of the mount going. `stop` stops the mount. |
@@ -40,7 +41,27 @@ The first node to find damage records it in the superblock, so every node report
 - When every node has unmounted, the mode is forgotten.
 - `/proc/fs/cetrafs/<dev>/info` shows the mode in effect as `file_lock: on|off`.
 
-Under `nofilelock`, a node trusts its cached copy of a file's metadata only while it is the file's only opener, and checks that on the device at every open and at least once a second. While another node has the file open, every access reads the metadata fresh from the device. That is what keeps a migration handoff coherent, even after a snapshot rewrote the image's layout. The defragmenter still runs, for files no other node has open.
+Under `nofilelock`, a node trusts its cached copy of a file's metadata only while it is the file's only opener, and checks that on the device at every open and at least once a second. While another node has the file open, every access reads the metadata fresh from the device. That is what keeps a migration handoff coherent, even after a snapshot rewrote the image's layout. There is no defragmentation under `nofilelock`: without the file lock nothing can stop another node from opening a file while its blocks move, so `defrag.cetra` is refused and the background pass doesn't run.
+
+## The sparse unit
+
+A guest's first write into a hole of a thin image, or into preallocated space, allocates or marks written a whole aligned unit around it, and the rest of the unit is zeroed. What that zeroing costs depends on the device:
+
+- A flash or FC array zeroes without moving data, so the cost is the same at any size, and a 512 KiB unit means fewer conversions as the image fills.
+- A spinning disk writes the zeros. A 64 KiB guest write into a 512 KiB unit pays for 448 KiB more, so 64 KiB units fill an image several times faster there.
+
+`auto`, the default, takes 64 KiB on a device that says it is rotational (`/sys/block/<dev>/queue/rotational` is `1`) and 512 KiB otherwise. Some iSCSI targets report every LUN as rotational, flash-backed or not; on such a target, choose 512 yourself.
+
+```sh
+mkfs.cetra /dev/sdb -U 512                              # at format time
+mount -t cetrafs -o sparse_unit=512 /dev/sdb /mnt/cetra  # at a mount
+mount -o remount,sparse_unit=512 /mnt/cetra             # on a live mount
+mount -o remount,sparse_unit=auto /mnt/cetra            # back to auto
+```
+
+A mount or remount that states `sparse_unit=` uses it from the next first write. It is stored on the volume, so every node takes it at its next mount, only when no other node has the volume mounted; otherwise it applies to this node alone, and the log says so. A mount that states nothing takes the volume's unit, or auto. Nodes may run different units on one volume.
+
+[`info`](/docs/reference/procfs/#state) shows the unit in force (`sparse_unit_blocks`), where it came from (`sparse_unit_source`) and what the volume holds (`sparse_unit_volume_blocks`). `/proc/mounts` shows the option only when this mount stated it.
 
 ## `fcntl` byte-range locks
 
@@ -103,6 +124,7 @@ This is the software fence a cluster manager uses before it reaches for power: t
 |---|---|
 | `remount,ro` / `remount,rw` | **Refused.** Unmount and mount again. |
 | Changing `nofilelock`, `localposixlocks`, `fsynctimes`, `errors=` or `corruption=` | Not changed. A remount that states them logs that it didn't change them. |
+| Changing `sparse_unit=` | **Allowed.** It applies from the next first write. |
 
 A second mount of a device this node already has mounted shares the first mount. If it states a `nofilelock`, `errors=` or `corruption=` setting the first mount doesn't have, it is refused instead of silently getting the first mount's settings.
 

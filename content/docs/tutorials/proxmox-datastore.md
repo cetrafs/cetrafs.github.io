@@ -29,12 +29,11 @@ This tutorial mounts the volume and registers it in Proxmox by hand, so you see 
 On one node:
 
 ```sh
-modprobe cetrafs caw_probe=<dev>
-dmesg | grep 'caw probe'      # look for: max_caw_blocks=N (atomic CAW available)
-rmmod cetrafs
+modprobe cetrafs
+caw-probe.cetra <dev>         # look for: max_caw_blocks=N (atomic CAW available)
 ```
 
-`max_caw_blocks` of 1 or more means the LUN can back a multi-node cluster. If it reads `0`, the volume can only be mounted by one node at a time.
+`max_caw_blocks` of 1 or more, and exit status `0`, mean the LUN can back a multi-node cluster. If it reads `0`, the volume can only be mounted by one node at a time.
 
 ## 2. Check the path timers against the stale window
 

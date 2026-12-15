@@ -52,8 +52,8 @@ The examples use portal `192.168.1.10`, target `iqn.2026-10.example:san`, iSCSI 
 
    ```sh
    DEV=/dev/disk/by-id/scsi-36001405abc...
-   modprobe cetrafs caw_probe=$DEV && dmesg | tail    # need max_caw_blocks=N, N >= 1
-   mkfs.cetra $DEV
+   modprobe cetrafs && caw-probe.cetra $DEV    # exit 0: atomic CAW available
+   mkfs.cetra $DEV -L cetra1
    ```
 
    `mkfs.cetra` erases the LUN.
@@ -80,8 +80,8 @@ For a device that is already present on every node, such as a Fibre Channel LUN 
 DEV=/dev/disk/by-id/dm-uuid-mpath-<wwid>
 
 # once, from one node
-modprobe cetrafs caw_probe=$DEV && dmesg | tail
-mkfs.cetra $DEV
+modprobe cetrafs && caw-probe.cetra $DEV
+mkfs.cetra $DEV -L cetra1
 
 # once, from any node
 pvesm add cetrafs cetra1 \

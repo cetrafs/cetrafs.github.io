@@ -7,7 +7,7 @@ toc: true
 
 cetrafs is **ready for production use on its target workload**: VM disk images on a shared LUN with atomic COMPARE AND WRITE. The on-disk format, the cluster protocol and the recovery paths are complete, and the list of known open defects is empty.
 
-That claim rests on testing, not on years in the field. Every change goes through more than 1,000 regression suites, a two-node suite on real SAN storage, crash replay, fuzzing and a KASAN build. A release that changes the core paths also gets the full campaign, last run for 0.10.7. For 0.10.5 that was more than 7,700 assertions on two architectures, the whole gate again under KASAN, about 79,000 hostile images and a three-node cluster on a Fibre Channel array. [How cetrafs is tested](/docs/concepts/testing/) describes what is tested, how, and how long it takes.
+That claim rests on testing, not on years in the field. Every change goes through more than 1,000 regression suites, a two-node suite on real SAN storage, crash replay, fuzzing and a KASAN build. A release that changes the core paths also gets the full campaign, last run for 0.11.1: 8,158 assertions in each run of the gate, the gate again on a KASAN kernel with no report, the crash rig, the fuzzers, the soak, compare-and-write on a real FC array, and the two-node release suite on a three-node cluster. [How cetrafs is tested](/docs/concepts/testing/) describes what is tested, how, and how long it takes.
 
 As with any storage system, keep backups on other storage, and run a multi-node cluster with a cluster manager that can fence hosts.
 
@@ -19,11 +19,31 @@ The current release is **{{< version >}}**. It writes on-disk format **`0x000A`*
 
 Within one format version, nodes running different builds or different kernels can share a volume. A node whose module speaks another format version is refused at mount, so two formats never share a volume.
 
+## What changed in 0.11.1
+
+A feature and speed release for VM datastores, recommended for everyone. It keeps format `0x000A`, so a 0.10 volume mounts as it is and nodes can be upgraded one at a time. One control was renamed; nothing else to configure.
+
+- **VM disks on io_uring, the Proxmox default, run faster.** Rewrites of a disk's existing data no longer wait for a helper thread. See [Configure VM disks](/docs/how-tos/configure-vm-disks/#keep-the-default-aio-mode-avoid-threads).
+- **Faster writes into preallocated VM disks**, and faster opens, closes and creates under load.
+- **Space is allocated in steps that suit the storage:** 64 KiB on spinning disks, 512 KiB on flash. `mkfs.cetra -U` or the `sparse_unit=` mount option sets it for the whole volume. See [The sparse unit](/docs/reference/mount-options/#the-sparse-unit).
+- **Space a VM trims during a live migration is given back** once the migration is over, and trimming or zeroing part of a disk works while another host has it open. See [Space trimmed during a live migration](/docs/how-tos/reclaim-thin-space/#space-trimmed-during-a-live-migration).
+- **Background defragmentation, when turned on, keeps its disk activity between a floor and a ceiling**, so it can't crowd out the VMs. See [How hard it uses the disk](/docs/how-tos/defragment/#how-hard-it-uses-the-disk).
+- **Less fragmentation on busy volumes**, and fewer "no space left" errors on volumes that still had room.
+- **Volume labels and stable names.** `mkfs.cetra -L` sets a label and the new [`label.cetra`](/docs/reference/label/) changes it. Volumes appear in `/dev/disk/by-uuid` and `/dev/disk/by-label` on every host and in `lsblk -f`, from the moment the package is installed, so they can be mounted by UUID or label.
+- **`mkfs.cetra --discard`** gives a thin LUN or an SSD its space back before formatting, and `mkfs.cetra` erases the signatures an older filesystem or RAID left on the device.
+- **New tool [`caw-probe.cetra`](/docs/reference/caw-probe/)** checks whether a device supports the atomic COMPARE AND WRITE a shared volume needs, without unloading the module. Every tool now has a man page.
+- **Fix: on a host with more than four multipath volumes**, a VM started by libvirt could fail to open its disk with an I/O error on the fifth and later volumes. When no path can be used, the log now says why.
+- **Quieter logs.** Routine space management is logged only with `log_events=1`, and a mount says whether the device's write cache is volatile. See [Debug logging](/docs/how-tos/debug-logging/).
+
+**Scripts that write `controls`:** the defragmentation switches are now `defrag_enabled` and `defrag_auto_enabled`, and `auto_defrag_active` is now `defrag_auto_active`. The old names are refused. See [`controls`](/docs/reference/procfs/#controls).
+
+0.11.1 ran the full validation: the gate twice, under both data placements, then on a KASAN kernel; the crash rig; the fuzzers; the soak; compare-and-write on a real FC array; and the two-node release suite. Every failure was in a test, not in the filesystem. See [How cetrafs is tested](/docs/concepts/testing/#the-last-validation-run).
+
 ## What changed in 0.10.7
 
 A speed release: VM disks and databases run faster. It keeps format `0x000A`, so a 0.10.6 volume mounts as it is and nodes can be upgraded one at a time. Nothing to configure.
 
-- **Much faster writes to new or empty VM disks**, also when several hosts create or fill disks at the same time. A first write into a thin image takes a 512 KiB unit that was zeroed ahead in the background. See [Direct writes into holes](/docs/concepts/performance/#direct-writes-into-holes).
+- **Much faster writes to new or empty VM disks**, also when several hosts create or fill disks at the same time. A first write into a thin image takes a unit that was zeroed ahead in the background. See [Direct writes into holes](/docs/concepts/performance/#direct-writes-into-holes).
 - **Faster reads of large, fragmented VM disks.** A reader looks blocks up in a sorted map of the whole file, and direct reads of one file no longer wait for each other.
 - **Faster random writes on arrays that state their preferred block size.** New data starts on the device's minimum I/O boundary.
 - **Background defragmentation is off by default.** It could slow a busy VM down. Turn it on only if you need it; when on, it touches only large, badly fragmented files, and rarely. See [Defragment a file](/docs/how-tos/defragment/#let-it-run-in-the-background).
@@ -33,7 +53,7 @@ A speed release: VM disks and databases run faster. It keeps format `0x000A`, so
 
 **VM disks: keep qemu's default `aio`.** Earlier versions of this documentation recommended `aio=threads`. It lays an image down in pieces, about one extent per MiB, and a disk filled that way can reach the per-file extent limit at around 200 GiB. Use the default, `io_uring`, or `native`. See [Configure VM disks](/docs/how-tos/configure-vm-disks/#keep-the-default-aio-mode-avoid-threads).
 
-0.10.7 ran the full validation again: the gate under both data placements, KASAN, the crash rig, the fuzzers, the soak, COMPARE AND WRITE on the FC array and the two-node release suite. See [How cetrafs is tested](/docs/concepts/testing/#the-last-validation-run).
+0.10.7 ran the full validation again: the gate under both data placements, KASAN, the crash rig, the fuzzers, the soak, COMPARE AND WRITE on the FC array and the two-node release suite.
 
 ## What changed in 0.10.6
 
@@ -111,7 +131,7 @@ Every module change since 0.10.4 came with a suite that reproduces the fault and
 - **iSCSI**: a commodity iSCSI LUN under a three-node amd64 Proxmox VE cluster.
 - **Loop devices**, for the single-node gate.
 
-The full validation was last run on 0.10.7. The last one written up stage by stage, on 0.10.5, passed 7,766 assertions in the full gate on amd64, the whole gate again under KASAN on arm64 with no report, every one of 1,054 crash points, about 79,000 hostile images with no finding, and 457 assertions in the two-node release suite on a three-node FC multipath rig. [How cetrafs is tested](/docs/concepts/testing/#the-last-validation-run) has the details.
+The full validation was last run on 0.11.1: 8,158 assertions in each run of the gate, on three amd64 nodes under both data placements, the whole gate again on a KASAN kernel with no report, the crash rig, the fuzzers with no finding, 1,600 contended compare-and-writes on an FC array, all correct, and 53 scenarios with 505 assertions in the two-node release suite on a three-node FC multipath rig. [How cetrafs is tested](/docs/concepts/testing/#the-last-validation-run) has the details.
 
 ## Out of scope
 

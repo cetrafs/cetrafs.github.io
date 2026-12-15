@@ -2,7 +2,7 @@
 weight: 368
 title: "Return free space to a thin LUN"
 linkTitle: "Reclaim thin space"
-description: "Give space freed in cetrafs back to a thin-provisioned LUN with UNMAP: automatically when a Block Group empties, with fstrim, or inline with -o discard, and pass guest TRIM through."
+description: "Give space freed in cetrafs back to a thin-provisioned LUN with UNMAP: automatically when a Block Group empties, with fstrim, or inline with -o discard; pass guest TRIM through, including during a live migration, and discard before formatting."
 toc: true
 ---
 
@@ -33,6 +33,14 @@ echo handback_grace=300 | sudo tee /proc/fs/cetrafs/<dev>/controls   # 30 to 180
 ```
 
 Longer smooths long copies further and keeps the space on this node longer. It never affects safety.
+
+After a large delete, many empty groups can come due at once, each unmapped whole. One heartbeat unmaps at most 4 GiB of them by default; the rest stay on this node, empty, and go on the following heartbeats. On an array whose UNMAP slows down the writes it serves alongside, lower the cap:
+
+```sh
+echo handback_discard_mib=1024 | sudo tee /proc/fs/cetrafs/<dev>/controls   # 0 removes the cap
+```
+
+The module parameter `handback_discard_mib` sets it for new mounts. `discard_handback_capped` in [`info`](/docs/reference/procfs/#discard-and-space) counts the heartbeats that held groups back.
 
 Turn it off on an array whose UNMAP is slow, with the `nodiscard` mount option, or on a live mount:
 
@@ -69,6 +77,20 @@ For space a guest frees to come back at all, the guest has to say so, and qemu h
 - The guest has to issue TRIM: `fstrim` in the guest, a periodic `fstrim.timer`, or the `discard` mount option in its own filesystem.
 
 qemu turns guest TRIM into hole punches in the image, and cetrafs frees those blocks. The automatic mechanism, `fstrim` or `-o discard` then returns them to the array. A guest's write-zeroes requests become `ZERO_RANGE`, which cetrafs performs in place with WRITE ZEROES.
+
+## Space trimmed during a live migration
+
+While another node has an image open, which the destination of a live migration does for the whole copy, a guest's TRIM can't free blocks: that node may still have them mapped. cetrafs zeroes the range in place instead, so the guest reads zeros and keeps trimming, and the image keeps the space for now. Trimming and zeroing part of an image both work while another host has it open.
+
+Once no other node has the image open, a background pass reads it and gives back every whole [sparse unit](/docs/reference/mount-options/#the-sparse-unit) that reads all zero. It starts when this node trims the image again, or within one scrub interval (`scrub_interval_secs`) if nobody has the image open. It runs under the same limits on disk activity as the [background defragmenter](/docs/how-tos/defragment/#how-hard-it-uses-the-disk), and another node opening the image stops it until the next trigger.
+
+It gives back zeros wherever they are, not only where a TRIM put them: a block of written zeros in a scanned image becomes a hole. It reads the same, and the image takes less space. Preallocated space isn't touched.
+
+The module parameter `zero_scan=0` turns it off. `zscan_passes`, `zscan_done` and `zscan_freed_blocks` in [`info`](/docs/reference/procfs/#discard-and-space) show what it does.
+
+## Before formatting: `mkfs.cetra --discard`
+
+A LUN that held something before keeps its old contents allocated on the array until it is told otherwise. `mkfs.cetra --discard` discards the whole formatted range before it writes the volume, so the array starts from empty. It can take minutes on slow storage, and the old contents can't be recovered. See [`mkfs.cetra`](/docs/reference/mkfs/).
 
 ## Align the volume to the array
 

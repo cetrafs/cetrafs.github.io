@@ -1,13 +1,13 @@
 ---
 weight: 440
 title: "Performance model"
-description: "Why data throughput is high and metadata operations are slow, what the measurements show, how cetrafs compares with GFS2, OCFS2 and shared LVM, and how to benchmark cetrafs honestly."
+description: "Why data throughput is high and metadata operations are slow, what the measurements show, how cetrafs compares with OCFS2, GFS2 and shared LVM as a VM datastore, and how to benchmark cetrafs honestly."
 toc: true
 ---
 
 ## Two very different paths
 
-**File data** goes straight to the disk. A node writes blocks it owns, or blocks of a file it has locked, with no cross-node coordination at all. Contiguous runs are mapped in one call, so a direct read of 2,048 contiguous blocks costs one mapping lookup instead of 2,048. qemu's `cache=none` is direct I/O, so this is the path a guest actually uses. Aligned direct overwrites of blocks already written run in parallel, under a shared lock.
+**File data** goes straight to the disk. A node writes blocks it owns, or blocks of a file it has locked, with no cross-node coordination at all. Contiguous runs are mapped in one call, so a direct read of 2,048 contiguous blocks costs one mapping lookup instead of 2,048. qemu's `cache=none` is direct I/O, so this is the path a guest actually uses. Aligned direct overwrites of blocks already written run in parallel, under a shared lock. With io_uring, qemu's default, such an overwrite runs straight from the submitting thread instead of being handed to a worker, as long as the file's map is in memory.
 
 **Metadata operations** are **synchronous and coherent across nodes**. A create, mkdir or unlink takes ordered compare-and-writes for the namespace lock, reads of directory blocks fresh from the device, and journaled writes. Each of those is a real round trip to the array, and about 40% of an operation is compare-and-writes that have to happen in order and can't be overlapped.
 
@@ -29,6 +29,8 @@ Data path, on HPE 3PAR over 32 Gb FC multipath, amd64 Proxmox nodes:
 | Random read | 47,730 |
 
 Direct reads of one file run side by side: since 0.10.7 they take the file's lock shared, as on ext4 and XFS. Eight jobs reading 4 KiB at random at QD32 from one 8 GiB file made 210,000–224,000 IOPS on an FC array.
+
+With io_uring, 4 KiB random at QD32 on the same kind of array ran at 21,900–24,500 IOPS writing, as libaio does, and 101,000–106,000 IOPS reading, ahead of libaio's 92,700–97,400. Inside a guest on io_uring, against the same disks set to `aio=threads`: a 16-writer mail delivery test 1,811–1,882 messages a second against 1,415–1,477, pgbench read-write 8,066–8,195 tps against 6,828–7,201, and read-only 57,400–81,400 tps against 34,200–45,900. `dio_nowait_writes` in [`info`](/docs/reference/procfs/#performance) counts the requests served that way.
 
 Larger and mixed I/O with fio, `O_DIRECT`, on an enterprise FC array, median of three runs in each of two sessions:
 
@@ -52,6 +54,54 @@ Metadata operations, on a 5 GiB iSCSI LUN with atomic CAW:
 | rmdir | ~513 ms |
 | stat | ~21 ms |
 | *one device read / synchronous write / compare-and-write* | *~5.5 / ~38 / ~36 ms* |
+
+## As a shared VM datastore, with OCFS2 and GFS2
+
+In December 2026 cetrafs 0.11.1, OCFS2 1.8.8 and GFS2 3.6.1 were measured as what cetrafs is built for: three Proxmox VE nodes on one shared device, several VMs per node, each on its own sparse image, every node working at once. Each filesystem was freshly created with its documented settings for VM images and mounted at the same path on all three nodes; cetrafs with defaults and `nofilelock`. Three passes, the filesystems taking turns; the tables give the median, with the lowest and highest pass in brackets.
+
+The FC rig: three Xeon Gold 5420+ nodes on kernel 7.3.6, 32 Gbit FC with four active paths, one 2 TiB LUN on an enterprise all-flash array cut into three equal slices, one per filesystem. Four VMs per node with 8 GiB images. **install** writes the first 1 GiB of each image sequentially in 1 MiB writes; **fill** writes random 64 KiB blocks into the image, mostly into holes, with a guest flush every 32 writes; **steady** is random 4 KiB, 70% reads, on written data; **randread** is random 4 KiB reads; **boot** reads the installed part back. Rates are summed over the three nodes.
+
+| | cetrafs | OCFS2 | GFS2 |
+|---|---|---|---|
+| install, MiB/s | **1,410** (1,312–1,542) | 1,256 (613–1,454) | 692 (361–702) |
+| install p99, ms | **105** (82.3–135) | 184 (165–608) | 152 (93.8–801) |
+| fill, IO/s | **12,360** (11,267–13,136) | 10,219 (3,724–10,576) | 2,464 (1,842–2,729) |
+| fill p99, ms | **26.4** (25.0–29.8) | 27.1 (26.9–279) | 44.8 (37.5–102) |
+| steady, IO/s | **64,851** (55,851–66,484) | 59,780 (46,942–65,258) | 59,605 (55,365–65,158) |
+| steady p99, ms | **10.8** (10.7–10.9) | 12.1 (11.1–13.7) | 11.3 (10.6–17.7) |
+| randread, IO/s | **152,980** (111,920–161,253) | 152,442 (145,117–157,302) | 135,677 (133,916–147,675) |
+| randread p99, ms | **2.44** (2.15–3.26) | 2.51 (2.24–2.67) | 2.83 (2.74–3.23) |
+| boot, MiB/s | **5,889** (5,567–6,074) | 5,822 (5,810–6,105) | 5,729 (5,615–5,828) |
+| boot p99, ms | **15.4** (15.3–16.9) | 17.7 (16.4–18.0) | 20.8 (20.6–21.1) |
+
+Density and provisioning on the same rig. Every VM asks for a fixed 300 IO/s of 8 KiB, 70% reads, and the number of VMs per node grows; a filesystem keeps up while it serves all of it with a p99 under 10 ms. In the **clone storm** every node writes two new 4 GiB images at once; **first writes** are random 4 KiB writes into four new thin images per node, as freshly provisioned VMs start using their disks.
+
+| VMs per node (IO/s offered) | cetrafs served / p99 | OCFS2 served / p99 | GFS2 served / p99 |
+|---|---|---|---|
+| 4 (3,600) | 99.7% / 3.95 ms | 100% / 5.21 ms | 100% / 4.95 ms |
+| 8 (7,200) | 100% / 4.18 ms | 99.9% / 6.65 ms | 100% / 5.73 ms |
+| 16 (14,400) | 100% / 5.54 ms | 100% / 8.72 ms | 100% / 6.91 ms |
+| 32 (28,800) | 100% / **6.72 ms** | 100% / 15.3 ms | 100% / 8.85 ms |
+
+| | cetrafs | OCFS2 | GFS2 |
+|---|---|---|---|
+| clone storm, seconds | **49.0** (44.5–52.1) | 56.8 (50.4–57.0) | 68.6 (63.5–75.7) |
+| first writes, IO/s | **28,295** (26,887–30,752) | 5,262 (4,978–5,806) | 3,053 (2,596–3,495) |
+| first writes p99, ms | **67.6** (63.2–68.7) | 213 (181–223) | 167 (148–225) |
+
+The same benchmark on a small NAS with spinning disks, over 1 Gbit iSCSI, kernel 7.3.8, one 50 GiB LUN per filesystem. The NAS's cache was declared write-through for every filesystem, so none of them sent cache flushes. Sequential transfers stop at about 110 MiB/s for all three: that is the network, so they aren't shown.
+
+| | cetrafs | OCFS2 | GFS2 |
+|---|---|---|---|
+| fill, IO/s | **995** (962–998) | 624 (620–631) | 563 (534–592) |
+| steady, IO/s | **1,593** (1,324–1,682) | 1,148 (1,113–1,212) | 1,547 (1,545–1,548) |
+| steady p99, ms | **476** (384–505) | 566 (558–566) | 505 (476–535) |
+| randread, IO/s | **1,090** (927–1,257) | 793 (791–797) | 1,000 (990–1,010) |
+| randread p99, ms | **392** (367–451) | 480 (455–497) | 447 (447–447) |
+| first writes, IO/s | **1,908** (1,600–2,050) | 633 (548–702) | 1,367 (1,345–1,389) |
+| first writes p99, ms | **709** (684–919) | 10,670 (7,751–11,476) | 1,434 (1,267–1,602) |
+
+How far to trust it: the FC array is shared with other work, and a gauge read of the raw device before every run ranged from about 73,000 to 173,000 IO/s; one low pass doesn't move a median of three, and nothing was dropped. The three FC filesystems shared one LUN in slices, so they saw the same array, paths and cache. The benchmark, `bench/vm` in the source tree, and the commands to repeat every number are described in [Benchmark cluster filesystems](/docs/how-tos/benchmark-cluster/).
 
 ## Compared with GFS2, OCFS2 and shared LVM
 
@@ -98,7 +148,7 @@ The test-only switches stay compiled into the release module, so the module the 
 
 qemu with `cache=none` writes a thin VM image with `O_DIRECT`, and the first write to each block of a sparse or preallocated image lands in a hole or in preallocated space. cetrafs keeps those writes direct, and never lets anything (a reader, a peer, a crash) see what the blocks held before.
 
-A first write into a hole takes a whole 512 KiB unit around it. Each mount keeps a stock of units zeroed in the background, so the write takes one that is already zeroed, and the unit goes into the file as written space: the write itself is then a plain overwrite. If the group the allocator is filling has no room for a whole unit, the unit goes to another group instead of being cut into single blocks. A first write into preallocated space marks a 512 KiB unit written at a time, so a guest writing in small scattered pieces doesn't split the extent once per block.
+A first write into a hole takes a whole [sparse unit](/docs/reference/mount-options/#the-sparse-unit) around it: 512 KiB on flash, 64 KiB on a spinning disk, where every zero has to be written. Each mount keeps a stock of units zeroed in the background, so the write takes one that is already zeroed, and the unit goes into the file as written space: the write itself is then a plain overwrite. If the group the allocator is filling has no room for a whole unit, the unit goes to another group instead of being cut into single blocks. A first write into preallocated space marks a whole unit written at a time, so a guest writing in small scattered pieces doesn't split the extent once per block, and the writes completing on one file at the same moment are converted together, one zeroing round trip for the batch. fio writing 4 KiB at random, QD16, into a new 16 GiB preallocated file on an FC array ran at 11,900–14,700 IOPS with a p99 of 5.8–6.7 ms; OCFS2 made 7,395 in the same session.
 
 Measured on an FC array, fio writing 4 KiB at random, QD32, into a new 8 GiB sparse file:
 
@@ -107,7 +157,7 @@ Measured on an FC array, fio writing 4 KiB at random, QD32, into a new 8 GiB spa
 | One node, the array otherwise idle | 27,100–27,600 | 3.9–4.1 ms |
 | With OCFS2 and GFS2 running the same job on the same array at the same time | 13,400–14,900 (OCFS2: 12,500–14,000) | 6.1–7.2 ms (OCFS2: 8.7–13.8 ms) |
 
-The price is thin space: a scattered 4 KiB first write takes the whole 512 KiB unit, as OCFS2's 1 MiB clusters take a whole cluster. The zeroed stock holds 64 MiB per mount by default (`prezero_units`); it is given back before any write is refused for lack of space, after five idle minutes, and at unmount. `prezero_taken` and `prezero_misses` in [`info`](/docs/reference/procfs/#performance) show how often a first write found a unit ready.
+The price is thin space: a scattered 4 KiB first write takes the whole unit, as OCFS2's 1 MiB clusters take a whole cluster. The zeroed stock holds 128 units per mount by default (`prezero_units`), 64 MiB with 512 KiB units; it is given back before any write is refused for lack of space, after five idle minutes, and at unmount. `prezero_taken` and `prezero_misses` in [`info`](/docs/reference/procfs/#performance) show how often a first write found a unit ready.
 
 Writes smaller than a block (a 512-byte guest sector) wait for each other, as on ext4. `dio_fallbacks` in [`info`](/docs/reference/procfs/#performance) counts direct writes that went through the page cache and should stay at 0.
 

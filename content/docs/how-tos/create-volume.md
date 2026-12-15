@@ -45,8 +45,13 @@ Each inode takes a 4 KiB block on disk, which is why the default count is modest
 ```sh
 sudo mkfs.cetra /dev/sdb               # with defaults
 sudo mkfs.cetra /dev/sdb -M 8         # example: an 8-node cluster
+sudo mkfs.cetra /dev/sdb -L datastore-01 --discard   # a label, and a thin LUN's space given back first
 echo $?
 ```
+
+A label lets every node mount the volume as `/dev/disk/by-label/<label>`. Every volume is also linked as `/dev/disk/by-uuid/<uuid>`. `--discard` tells a thin-provisioned LUN or an SSD that the old contents are gone, so it can release their space; it can take minutes on slow storage. `mkfs.cetra` also clears the signatures older filesystems and RAID left on the device, so `blkid` and `mdadm` don't mistake the new volume for them.
+
+The [sparse unit](/docs/reference/mount-options/#the-sparse-unit) defaults to `auto`: each node takes 64 KiB on a device that reports itself as a spinning disk and 512 KiB otherwise. Set `-U` only when the device reports the wrong thing, as some iSCSI targets do for flash-backed LUNs (`-U 512`).
 
 ## 4. Handle the exit code
 

@@ -27,7 +27,7 @@ The file can be open and in use while this runs, and it can be sparse or preallo
 | Refusal | Why |
 |---|---|
 | `held open for write by another node` | Another node has the file open. The move needs the file to itself, cluster-wide. |
-| `defragmentation not supported here` | The mount has `defrag=off` in `controls`, or is mounted `nofilelock`. |
+| `defragmentation not supported here` | The mount has `defrag_enabled=off` in `controls`, or is mounted `nofilelock`. |
 | `not on a cetrafs mount` | The path isn't on cetrafs. |
 
 A first open of the file on this node, or another node asking for it, stops the pass at its next step, and the file is valid at every step. Run it again later.
@@ -52,11 +52,11 @@ echo 1 | sudo tee /sys/module/cetrafs/parameters/auto_defrag   # at once, every 
 ```
 
 ```sh
-echo auto_defrag=off | sudo tee /proc/fs/cetrafs/<dev>/controls   # not on this volume
-echo auto_defrag=on  | sudo tee /proc/fs/cetrafs/<dev>/controls
+echo defrag_auto_enabled=off | sudo tee /proc/fs/cetrafs/<dev>/controls   # not on this volume
+echo defrag_auto_enabled=on  | sudo tee /proc/fs/cetrafs/<dev>/controls
 ```
 
-`auto_defrag_active` in `controls` says whether it really runs on that mount, and if not, why.
+`defrag_auto_active` in `controls` says whether it really runs on that mount, and if not, why. Until 0.11.1 these controls were called `auto_defrag` and `auto_defrag_active`; scripts that write the old names must be updated.
 
 When it is on, it is meant to be rare. A file is queued only when it is large and badly fragmented, all of these at once:
 
@@ -68,6 +68,19 @@ When it is on, it is meant to be rare. A file is queued only when it is large an
 | At least this fragmented, as a percentage of the fewest extents its size allows | `auto_defrag_min_pct` | 200% |
 
 After a background pass on a file, whatever its outcome, that file isn't queued again for `auto_defrag_interval_secs` (default 3600).
+
+### How hard it uses the disk
+
+The disk belongs to the VMs, so a background pass uses what they leave, between two limits it never crosses. It moves a file 512 KiB at a time, and between moves it keeps to:
+
+- **A ceiling, while the disk is quiet.** By default, 25% of the most the disk has been seen to do (`auto_defrag_iops_pct`), counting every 4 KiB read or written as one operation. A flash array that has shown 100,000 operations a second lets a pass do 25,000; a spinning disk that has shown 2,000 lets it do 500. Never under 50. `auto_defrag_max_iops` sets a fixed ceiling instead.
+- **A floor, while the disk is busy.** By default, 2% of that peak (`auto_defrag_floor_pct`), at least 20 operations a second, so a datastore that is never idle still gets tidied, slowly. `auto_defrag_min_iops` sets a fixed floor instead.
+
+The disk counts as busy while other I/O on this node exceeds 5% of its peak (`auto_defrag_busy_pct`). Another node's load can't be counted from here; it shows as the pass's own reads and writes taking longer, and once they take twice as long as on a quiet disk (`auto_defrag_backoff_pct`, 200) the pass drops to the floor too. Each node learns its disk's peak in the first 100 ms of moving after a mount.
+
+A pause ends at once if anyone opens the file, on this node or another, deletes it, or unmounts the volume. `defrag.cetra` is never held back: whoever ran it wants it done now.
+
+[`info`](/docs/reference/procfs/#performance) shows the peak and the two limits in force (`defrag_peak_iops`, `defrag_budget_iops`, `defrag_floor_iops`) and how long passes spent at each.
 
 ## Prevent fragmentation
 

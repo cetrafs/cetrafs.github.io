@@ -1,14 +1,14 @@
 ---
 weight: 505
 title: "mkfs.cetra"
-description: "Create a cetrafs volume: synopsis, every option with its default and bounds, auto-tuning, what it writes, and exit codes."
+description: "Create a cetrafs volume: synopsis, every option with its default and bounds, auto-tuning, what it writes, device names, and exit codes."
 toc: true
 ---
 
 ## Synopsis
 
 ```text
-mkfs.cetra <blockdev> [-z ZGs] [-b BG_MiB] [-N inodes] [-J MiB] [-M nodes] [-A KiB] [-s size] [-n] [-f]
+mkfs.cetra <blockdev> [-z ZGs] [-b BG_MiB] [-N inodes] [-J MiB] [-M nodes] [-A KiB] [-U 64|512|auto] [-s size] [-L label] [--discard] [-n] [-f]
 ```
 
 The device **must be the first argument**. Options follow it.
@@ -23,7 +23,10 @@ The device **must be the first argument**. Options follow it.
 | `-J MiB` | Journal size **per node**, in MiB | 2; shrunk so the total across all node slots stays near 5% of the device | `0` disables journaling; otherwise at least 8 slots per node and at most 16384 MiB |
 | `-M nodes` | Node Registry capacity (maximum cluster nodes) | 64 | 1–64 |
 | `-A KiB` | Data alignment: every Block Group and its data region start on a multiple of it | 1024 (1 MiB) | A power of two from 4 to 65536 that divides the Block Group size. `4` means no alignment. |
+| `-U 64\|512\|auto` | The [sparse unit](/docs/reference/mount-options/#the-sparse-unit) in KiB: how much a first write into a hole or into preallocated space allocates at once. 64 suits spinning disks, 512 flash. | `auto`: each node chooses from its own device | A mount with `sparse_unit=` changes it later |
 | `-s size` | Format only this much of the device and leave the rest for a later [grow](/docs/reference/growfs/). Takes a `K`, `M`, `G` or `T` suffix; a bare number is MiB. | The whole device | A multiple of 4 KiB |
+| `-L label` | The volume's label. udev links the volume as `/dev/disk/by-label/<label>` on every node that sees it. [`label.cetra`](/docs/reference/label/) changes it later. | none | Up to 32 bytes of UTF-8, no control characters |
+| `--discard` | Before formatting, tell the device the whole formatted range is unused, so a thin LUN or an SSD gets back the space the old contents held. It can take minutes on slow storage, and the old data can't be recovered afterwards. A device that doesn't support discard is formatted without it. | Off | |
 | `-n` | Dry run: compute and print the geometry, write nothing | | |
 | `-f` | Force: format a device that looks non-empty, or whose old superblock no longer verifies. **Never** overrides a live peer. | | |
 
@@ -47,7 +50,9 @@ The superblock, a copy of it at block 2048 (8 MiB in), the Zone Group table, the
 
 Block Groups are dealt out to Zone Groups round-robin: Block Group *b* goes to Zone Group *b* mod *Z*. The volume is stamped format version `0x000A`.
 
-The copy of block 0 is written first and block 0 itself last, after everything else has been flushed, so an interrupted `mkfs.cetra` can't leave a new superblock pointing at a journal area that still holds the previous volume's entries. It also clears a backup GPT partition table at the end of the device, so a partitioning tool doesn't later "restore" a table over the volume.
+The copy of block 0 is written first and block 0 itself last, after everything else has been flushed, so an interrupted `mkfs.cetra` can't leave a new superblock pointing at a journal area that still holds the previous volume's entries. It also clears the signatures other formats leave: the blocks between block 0 and its copy, and the last MiB of the device when the volume reaches it, which is where a backup GPT partition table, RAID metadata and most other filesystems keep theirs. Without that, `blkid` could report a volume formatted over OCFS2 as OCFS2, a partitioning tool could "restore" a table over it, and `mdadm` could try to assemble it as a RAID member.
+
+With `--discard`, the formatted range is discarded in 1 GiB steps, with progress, after the check that no node has the volume mounted and before any structure is written. Nothing depends on what a discarded block reads back as.
 
 ## Safety checks
 
@@ -57,6 +62,10 @@ Before writing, `mkfs.cetra` refuses a device that is:
 - in use by a live peer: it reads the old volume's Node Registry from the device and watches every row that hasn't left cleanly, refusing while one is still heartbeating. If block 0 has been wiped, it finds the registry through the copy at block 2048.
 
 `-f` overrides neither.
+
+## Device names
+
+Every cetrafs volume is linked as `/dev/disk/by-uuid/<uuid>`, and a labelled one as `/dev/disk/by-label/<label>`, on every node that sees the device. `lsblk -f` and `blkid` show both. The links appear when the package is installed, without a reboot; the host that runs `mkfs.cetra` is relinked before it exits, and other nodes at their next udev event for the device (`udevadm trigger --action=change <dev>` gives them one). See [Mount a volume](/docs/how-tos/mount-volume/).
 
 ## Output
 
@@ -80,4 +89,6 @@ mkfs.cetra /dev/sdb -M 8        # an 8-node cluster: 16 Zone Groups, 8 registry 
 mkfs.cetra /dev/sdb -A 16384    # align data to a 16 MiB array allocation unit
 mkfs.cetra /dev/sdb -f          # reformat a device that held data
 mkfs.cetra /dev/sdb -s 500G     # use 500 GiB now, grow into the rest later
+mkfs.cetra /dev/sdb -L datastore-01 --discard   # a label, and give a thin LUN its space back first
+mkfs.cetra /dev/sdb -U 64       # 64 KiB sparse units, for spinning disks
 ```

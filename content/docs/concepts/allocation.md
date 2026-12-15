@@ -72,6 +72,8 @@ New blocks are placed right after the file's last extent whenever possible, so s
 
 New data starts on the device's minimum I/O boundary, as the device reports it at mount: an array that prefers 16 KiB or 64 KiB writes gets runs that begin on one, so random writes inside them don't straddle two of its blocks. Where no aligned run is free, the data is placed anyway. `alloc_align_blocks` in [`info`](/docs/reference/procfs/#performance) shows the alignment a mount uses, and the [module parameter](/docs/reference/module-parameters/) of the same name overrides it.
 
-A first write into a hole of a sparse file takes a 512 KiB unit, zeroed ahead in the background. See [Direct writes into holes](/docs/concepts/performance/#direct-writes-into-holes).
+A new allocation doesn't start in a group's crumbs. A Block Group whose free space is left only in pieces shorter than 32 blocks is passed over while another group, a Zone Group claim or the pool has room, so a write that needs new space gets a run instead of one extent per crumb. The crumbs are still used before the volume reports it is full. `alloc_crumb_picks` in `info` counts the allocations that found only crumbs.
+
+A first write into a hole of a sparse file takes a whole [sparse unit](/docs/reference/mount-options/#the-sparse-unit), 64 KiB on a spinning disk and 512 KiB otherwise, zeroed ahead in the background. See [Direct writes into holes](/docs/concepts/performance/#direct-writes-into-holes).
 
 Inode numbers are spread the same way: each node starts its search for a free inode in its own region of the inode bitmap, so creates on different nodes don't compete for the same bitmap sector.
