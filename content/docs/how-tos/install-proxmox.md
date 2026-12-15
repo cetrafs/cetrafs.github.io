@@ -2,18 +2,20 @@
 weight: 306
 title: "Install cetrafs on Proxmox VE"
 linkTitle: "Install on Proxmox VE"
-description: "Quick install of the cetrafs packages, the pve-storage-cetrafs storage plugin and its web UI integration from their GitHub releases, on every node of a Proxmox VE cluster."
+description: "Quick install of the cetrafs packages, the pve-storage-cetrafs storage plugin and its web UI integration from the cetrafs apt repository, on every node of a Proxmox VE cluster."
 toc: true
 ---
 
-A Proxmox VE node needs these packages, all published as GitHub releases:
+A Proxmox VE node needs these packages, all in the [cetrafs apt repository](https://cetrafs.com/apt-registry/):
 
-| Package | From | Contents |
-|---|---|---|
-| `cetrafs-dkms` | [cetrafs releases](https://github.com/cetrafs/cetrafs/releases) | The kernel module, built by DKMS for each kernel. |
-| `cetrafs-tools` | [cetrafs releases](https://github.com/cetrafs/cetrafs/releases) | `mkfs.cetra`, `fsck.cetra`, `defrag.cetra` and `growfs.cetra`. |
-| `pve-storage-cetrafs` | [cetrafs-proxmox releases]({{< param pluginRepoURL >}}/releases) | The Proxmox VE storage plugin: adds a `cetrafs` storage type. |
-| `pve-storage-cetrafs-ui` | [cetrafs-proxmox releases]({{< param pluginRepoURL >}}/releases) | Optional: the `cetrafs` storage type in the web UI, under **Datacenter → Storage → Add → CetraFS**. Needs Proxmox VE 9. |
+| Package | Contents |
+|---|---|
+| `cetrafs-dkms` | The kernel module, built by DKMS for each kernel. |
+| `cetrafs-tools` | `mkfs.cetra`, `fsck.cetra`, `defrag.cetra`, `growfs.cetra`, `label.cetra` and `caw-probe.cetra`. |
+| `pve-storage-cetrafs` | The Proxmox VE storage plugin: adds a `cetrafs` storage type. |
+| `pve-storage-cetrafs-ui` | Optional: the `cetrafs` storage type in the web UI, under **Datacenter → Storage → Add → CetraFS**. Needs Proxmox VE 9. |
+
+The repository is run by the cetrafs project at `cetrafs.com`, signed with the cetrafs key, and rebuilt from the [cetrafs]({{< param repoURL >}}/releases) and [cetrafs-proxmox]({{< param pluginRepoURL >}}/releases) GitHub releases each time one is published. Every released version stays in it, so you can install an older one to roll back.
 
 The [storage plugin](/docs/how-tos/proxmox-plugin/) is optional but recommended. Without it, you mount the volume yourself and register it as directory storage, as in the [Proxmox datastore tutorial](/docs/tutorials/proxmox-datastore/).
 
@@ -25,93 +27,79 @@ The web UI package is optional too. Without it the storage works the same, but y
 cetrafs and the plugin must be installed on **every** node of the cluster before you add a `cetrafs` storage. The storage configuration is shared by the whole cluster, and a node without the plugin can't use, or even parse, a `cetrafs` entry. A node without the module can't mount the volume.
 {{< /callout >}}
 
-### 1. Download the packages, on one node
+### 1. Add the repository and install, on one node
 
 As root, on any one node:
 
 ```sh
-export VER={{< version >}} PVER={{< plugin-version >}}
-mkdir -p /root/cetrafs-$VER && cd /root/cetrafs-$VER
+mkdir -p /etc/apt/keyrings
+curl -fsSL https://cetrafs.com/apt-registry/cetrafs.asc -o /etc/apt/keyrings/cetrafs.asc
+gpg --show-keys /etc/apt/keyrings/cetrafs.asc
+```
 
-URL=https://github.com/cetrafs/cetrafs/releases/download/$VER
+Before you trust it, check that the fingerprint `gpg` prints, on the line under `pub`, is the cetrafs signing key:
+
+```text
+55B345703869995CB9BE8FD738911A78339C4A37
+```
+
+Then add the repository and install the packages:
+
+```sh
+echo "deb [signed-by=/etc/apt/keyrings/cetrafs.asc] https://cetrafs.com/apt-registry trixie main" \
+    > /etc/apt/sources.list.d/cetrafs.list
+apt-get update
+apt-get install -y proxmox-default-headers          # kernel headers, so DKMS can build the module
+apt-get install -y cetrafs-dkms cetrafs-tools pve-storage-cetrafs pve-storage-cetrafs-ui
+```
+
+### 2. Do the same on the other nodes
+
+Log in to each of the other nodes and run step 1 there.
+
+Or, since cluster nodes already trust each other's root SSH keys, let the first node do it: it copies the key and the repository entry it has just checked, and installs the packages, on one node after another:
+
+```sh
+(
+    # every other node of the cluster, as "name address", from corosync.conf
+    NODES=$(awk '/^[[:space:]]*name:/ {n=$2} /ring0_addr:/ {print n, $2}' /etc/pve/corosync.conf |
+            grep -v "^$(hostname) ")
+
+    echo "$NODES" | while read -r node addr; do
+        echo "=== $node ($addr)"
+        o="-o HostKeyAlias=$node -o UserKnownHostsFile=/etc/pve/nodes/$node/ssh_known_hosts"
+        ssh -n $o root@$addr "mkdir -p /etc/apt/keyrings" &&
+        scp -q $o /etc/apt/keyrings/cetrafs.asc root@$addr:/etc/apt/keyrings/ &&
+        scp -q $o /etc/apt/sources.list.d/cetrafs.list root@$addr:/etc/apt/sources.list.d/ &&
+        ssh -n $o root@$addr "apt-get update &&
+            apt-get install -y proxmox-default-headers &&
+            apt-get install -y cetrafs-dkms cetrafs-tools pve-storage-cetrafs pve-storage-cetrafs-ui" ||
+        echo "*** $node FAILED: run step 1 there by hand"
+    done
+)
+```
+
+Each node's host key is checked against the one the cluster has recorded for it, the way Proxmox's own migrations do. The script reports any node where the install fails.
+
+### Nodes without internet access
+
+Download the packages from the GitHub releases on a machine that has access, and copy them to every node:
+
+```sh
+VER={{< version >}} PVER={{< plugin-version >}}
+URL={{< param repoURL >}}/releases/download/$VER
 curl -fsSL --remote-name-all $URL/cetrafs-dkms_${VER}_all.deb $URL/cetrafs-tools_${VER}_amd64.deb
 URL={{< param pluginRepoURL >}}/releases/download/$PVER
 curl -fsSL --remote-name-all $URL/pve-storage-cetrafs_${PVER}_all.deb $URL/pve-storage-cetrafs-ui_${PVER}_all.deb
 ```
 
-### 2. Install them on that node
+Then, on each node, in the directory holding them:
 
 ```sh
-(
-    if [ -z "$VER" ] || [ -z "$PVER" ]; then
-        echo "VER and PVER are not set: run the export line from step 1 first" >&2
-        exit 1
-    fi
-    cd /root/cetrafs-$VER
-
-    apt-get install -y proxmox-default-headers          # kernel headers, so DKMS can build the module
-    apt-get install -y ./cetrafs-dkms_${VER}_all.deb ./cetrafs-tools_${VER}_amd64.deb \
-                   ./pve-storage-cetrafs_${PVER}_all.deb ./pve-storage-cetrafs-ui_${PVER}_all.deb
-)
+apt-get install -y proxmox-default-headers
+apt-get install -y ./cetrafs-dkms_*_all.deb ./cetrafs-tools_*_amd64.deb \
+                   ./pve-storage-cetrafs_*_all.deb ./pve-storage-cetrafs-ui_*_all.deb
 ```
-
-### 3. Copy them to the other nodes
-
-Cluster nodes already trust each other's root SSH keys, so the same node can copy the packages to the rest of the cluster. On the node where you downloaded them:
-
-```sh
-(
-    if [ -z "$VER" ] || [ -z "$PVER" ]; then
-        echo "VER and PVER are not set: run the export line from step 1 first" >&2
-        exit 1
-    fi
-    cd /root/cetrafs-$VER
-
-    # every other node of the cluster, as "name address", from corosync.conf
-    NODES=$(awk '/^[[:space:]]*name:/ {n=$2} /ring0_addr:/ {print n, $2}' /etc/pve/corosync.conf |
-            grep -v "^$(hostname) ")
-
-    echo "$NODES" | while read -r node addr; do
-        echo "=== $node ($addr)"
-        ssh -n -o HostKeyAlias=$node -o UserKnownHostsFile=/etc/pve/nodes/$node/ssh_known_hosts \
-            root@$addr "mkdir -p /root/cetrafs-$VER" &&
-        scp -q -o HostKeyAlias=$node -o UserKnownHostsFile=/etc/pve/nodes/$node/ssh_known_hosts \
-            ./*.deb root@$addr:/root/cetrafs-$VER/
-    done
-)
-```
-
-Each node's host key is checked against the one the cluster has recorded for it, the way Proxmox's own migrations do.
-
-### 4. Install them on the other nodes
-
-Log in to each of the other nodes and run the `export` line from step 1, then step 2.
-
-Or let the node where you downloaded them do it over SSH:
-
-```sh
-(
-    if [ -z "$VER" ] || [ -z "$PVER" ]; then
-        echo "VER and PVER are not set: run the export line from step 1 first" >&2
-        exit 1
-    fi
-
-    # every other node of the cluster, as "name address", from corosync.conf
-    NODES=$(awk '/^[[:space:]]*name:/ {n=$2} /ring0_addr:/ {print n, $2}' /etc/pve/corosync.conf |
-            grep -v "^$(hostname) ")
-
-    echo "$NODES" | while read -r node addr; do
-        echo "=== $node ($addr)"
-        ssh -n -o HostKeyAlias=$node -o UserKnownHostsFile=/etc/pve/nodes/$node/ssh_known_hosts \
-            root@$addr "cd /root/cetrafs-$VER &&
-                apt-get install -y proxmox-default-headers &&
-                apt-get install -y ./cetrafs-dkms_${VER}_all.deb ./cetrafs-tools_${VER}_amd64.deb ./pve-storage-cetrafs_${PVER}_all.deb ./pve-storage-cetrafs-ui_${PVER}_all.deb" ||
-        echo "*** $node FAILED: install it there by hand, with step 2"
-    done
-)
-```
-
-It installs the packages on one node after another, and reports any node where the install fails.
 
 ### About the packages
 
@@ -164,9 +152,30 @@ pve3         cetrafs-dkms={{< version >}} cetrafs-tools={{< version >}} pve-stor
 
 ## Upgrade
 
-Download the new releases and install them the same way, on every node: steps 1 to 4 above work for upgrades too. Keep `cetrafs-dkms` and `cetrafs-tools` at the same version, and `pve-storage-cetrafs` and `pve-storage-cetrafs-ui` likewise. Read the cetrafs release notes first: if the on-disk format version changed, as it did from 0.9.x to 0.10, you have to [move the data and reformat](/docs/how-tos/upgrade-reformat/).
+{{< callout type="warning" title="Read the release notes first" >}}
+If the on-disk format version changed, as it did from 0.9.x to 0.10, the new module can't mount the old volume: you have to [move the data and reformat](/docs/how-tos/upgrade-reformat/) instead.
+{{< /callout >}}
+
+With the repository in place, a routine `apt full-upgrade` also upgrades cetrafs and the plugin. To choose when that happens, hold the packages on every node:
+
+```sh
+apt-mark hold cetrafs-dkms cetrafs-tools pve-storage-cetrafs pve-storage-cetrafs-ui
+```
+
+When you decide to upgrade, on each node:
+
+```sh
+apt-mark unhold cetrafs-dkms cetrafs-tools pve-storage-cetrafs pve-storage-cetrafs-ui
+apt-get update
+apt-get install -y cetrafs-dkms cetrafs-tools pve-storage-cetrafs pve-storage-cetrafs-ui
+apt-mark hold cetrafs-dkms cetrafs-tools pve-storage-cetrafs pve-storage-cetrafs-ui
+```
+
+Keep `cetrafs-dkms` and `cetrafs-tools` at the same version, and `pve-storage-cetrafs` and `pve-storage-cetrafs-ui` likewise. Installing them together, as above, does that.
 
 Within one format version, nodes can be upgraded one at a time. A new `cetrafs-dkms` builds the new module, but a mounted volume keeps running the old one until it is unmounted and the module is reloaded. The simplest way is to migrate the guests away and reboot the node, one node at a time.
+
+To roll back, install a named version: `apt-get install cetrafs-dkms=<version> cetrafs-tools=<version>`. `apt list -a cetrafs-tools` lists the versions available.
 
 ## Next
 
