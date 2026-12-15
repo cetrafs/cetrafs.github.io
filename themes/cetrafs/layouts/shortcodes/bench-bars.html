@@ -1,0 +1,42 @@
+{{- /*
+  Horizontal bar chart of one benchmark result, one bar per filesystem.
+  Usage: {{< bench-bars run="2026-12-14" chart="fc-fill" >}}
+  Data: data/benchmarks/<run>.yaml, charts.<chart>.values.<fs> = [median, low, high].
+  The bar is the median; the thin line across it spans the lowest to the highest pass.
+*/ -}}
+{{- $run := .Get "run" -}}
+{{- $id := .Get "chart" -}}
+{{- $d := index site.Data.benchmarks $run -}}
+{{- if not $d }}{{ errorf "bench-bars: no data/benchmarks/%s.yaml (%s)" $run .Position }}{{ end -}}
+{{- $c := index $d.charts $id -}}
+{{- if not $c }}{{ errorf "bench-bars: no chart %q in %s (%s)" $id $run .Position }}{{ end -}}
+{{- $dec := $c.decimals | default 0 -}}
+{{- $max := 0.0 -}}
+{{- range $d.filesystems -}}
+  {{- with index $c.values .key -}}
+    {{- $hi := float (index . 2) -}}{{- if gt $hi $max }}{{ $max = $hi }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $max = mul $max 1.02 -}}
+<figure class="bench-chart">
+  <figcaption class="bc-head">
+    <span class="bc-title">{{ $c.title }}</span>
+    <span class="bc-sub">{{ $c.unit }} · {{ if eq $c.better "lower" }}shorter is better{{ else }}longer is better{{ end }}</span>
+  </figcaption>
+  <div class="bc-rows">
+  {{- range $d.filesystems }}
+    {{- $fs := . }}
+    {{- with index $c.values $fs.key }}
+    {{- $med := float (index . 0) }}{{ $lo := float (index . 1) }}{{ $hi := float (index . 2) }}
+    <div class="bc-row fs-{{ $fs.key }}">
+      <span class="bc-label">{{ $fs.label }}</span>
+      <span class="bc-track" title="median {{ lang.FormatNumber $dec $med }}, lowest pass {{ lang.FormatNumber $dec $lo }}, highest {{ lang.FormatNumber $dec $hi }}">
+        <span class="bc-bar" style="width:{{ printf "%.2f" (mul (div $med $max) 100) }}%"></span>
+        <span class="bc-range" style="left:{{ printf "%.2f" (mul (div $lo $max) 100) }}%;width:{{ printf "%.2f" (mul (div (sub $hi $lo) $max) 100) }}%"></span>
+      </span>
+      <span class="bc-val">{{ lang.FormatNumber $dec $med }}</span>
+    </div>
+    {{- end }}
+  {{- end }}
+  </div>
+</figure>

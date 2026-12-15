@@ -1,0 +1,50 @@
+{{- /*
+  Grouped bar chart: one group per step (e.g. VMs per node), one bar per
+  filesystem, with an optional dashed limit line.
+  Usage: {{< bench-groups run="2026-12-14" chart="fc-density" >}}
+  Data: data/benchmarks/<run>.yaml, charts.<chart>.groups[].values.<fs> = number.
+*/ -}}
+{{- $run := .Get "run" -}}
+{{- $id := .Get "chart" -}}
+{{- $d := index site.Data.benchmarks $run -}}
+{{- if not $d }}{{ errorf "bench-groups: no data/benchmarks/%s.yaml (%s)" $run .Position }}{{ end -}}
+{{- $c := index $d.charts $id -}}
+{{- if not $c }}{{ errorf "bench-groups: no chart %q in %s (%s)" $id $run .Position }}{{ end -}}
+{{- $dec := $c.decimals | default 0 -}}
+{{- $max := 0.0 -}}
+{{- with $c.limit }}{{ $max = float . }}{{ end -}}
+{{- range $c.groups -}}
+  {{- range $k, $v := .values -}}{{- if gt (float $v) $max }}{{ $max = float $v }}{{ end -}}{{- end -}}
+{{- end -}}
+{{- $max = mul $max 1.04 -}}
+<figure class="bench-chart">
+  <figcaption class="bc-head">
+    <span class="bc-title">{{ $c.title }}</span>
+    <span class="bc-sub">{{ $c.unit }} · {{ if eq $c.better "lower" }}shorter is better{{ else }}longer is better{{ end }}</span>
+  </figcaption>
+  {{- with $c.limit }}
+  <div class="bc-limit-key"><span class="bc-limit-swatch"></span>{{ $c.limit_label | default (printf "limit: %v" .) }}</div>
+  {{- end }}
+  {{- range $c.groups }}
+  {{- $g := . }}
+  <div class="bc-group">
+    <div class="bc-group-label">{{ $g.label }}</div>
+    <div class="bc-rows">
+    {{- range $d.filesystems }}
+      {{- $fs := . }}
+      {{- with index $g.values $fs.key }}
+      {{- $v := float . }}
+      <div class="bc-row fs-{{ $fs.key }}{{ with $c.limit }}{{ if gt $v (float .) }} over{{ end }}{{ end }}">
+        <span class="bc-label">{{ $fs.label }}</span>
+        <span class="bc-track">
+          <span class="bc-bar" style="width:{{ printf "%.2f" (mul (div $v $max) 100) }}%"></span>
+          {{- with $c.limit }}<span class="bc-limit" style="left:{{ printf "%.2f" (mul (div (float .) $max) 100) }}%"></span>{{ end }}
+        </span>
+        <span class="bc-val">{{ lang.FormatNumber $dec $v }}</span>
+      </div>
+      {{- end }}
+    {{- end }}
+    </div>
+  </div>
+  {{- end }}
+</figure>

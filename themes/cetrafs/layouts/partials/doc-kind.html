@@ -5,6 +5,7 @@
   "concepts" (dict "label" "Explanation" "hint" "Understanding-oriented")
   "reference" (dict "label" "Reference" "hint" "Information-oriented")
   "intro" (dict "label" "Start here" "hint" "Orientation")
+  "benchmarks" (dict "label" "Benchmark" "hint" "Measured, with the date")
 }}
 {{ $top := "" }}
 {{ with .File }}{{ $parts := split .Dir "/" }}{{ if ge (len $parts) 2 }}{{ $top = index $parts 1 }}{{ end }}{{ end }}

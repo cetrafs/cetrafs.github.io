@@ -80,3 +80,7 @@ enableGitInfo = true
   name = "Reference"
   url = "/docs/reference/"
   weight = 50
+[[menu.primary]]
+  name = "Benchmarks"
+  url = "/docs/benchmarks/"
+  weight = 60

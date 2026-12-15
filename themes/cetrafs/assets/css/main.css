@@ -485,3 +485,50 @@ img { max-width: 100%; }
 .docs-content figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; text-align: center; }
 .docs-content hr { border: none; border-top: 1px solid var(--border); margin: 34px 0; }
 @media (max-width: 700px) { .docs-content table { display: block; overflow-x: auto; } }
+
+/* ---------- benchmark charts (bench-bars, bench-groups shortcodes) ---------- */
+:root { --fs-cetrafs: #1C4FC9; --fs-ocfs2: #C2581C; --fs-gfs2: #17805F; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fs-cetrafs: #7EA6FF; --fs-ocfs2: #F0905A; --fs-gfs2: #4FC79A; } }
+:root[data-theme="dark"] { --fs-cetrafs: #7EA6FF; --fs-ocfs2: #F0905A; --fs-gfs2: #4FC79A; }
+.doc-kind-benchmarks { --kind: #0E6E8C; }
+.docs-content figure.bench-chart {
+  margin: 22px 0; padding: 16px 18px 14px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.bench-chart .bc-head { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; text-align: left; font-size: inherit; color: var(--text); }
+.bench-chart .bc-title { font-weight: 650; font-size: 15px; }
+.bench-chart .bc-sub { font-size: 13px; color: var(--muted); }
+.bench-chart .bc-rows { display: grid; gap: 7px; }
+.bench-chart .bc-row { display: grid; grid-template-columns: 116px 1fr 76px; align-items: center; gap: 10px; font-size: 13.5px; }
+.bench-chart .bc-label { color: var(--muted); white-space: nowrap; }
+.bench-chart .fs-cetrafs .bc-label { color: var(--text); font-weight: 650; }
+.bench-chart .bc-track { position: relative; height: 22px; }
+.bench-chart .bc-bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--fs); min-width: 2px; }
+.bench-chart .fs-cetrafs { --fs: var(--fs-cetrafs); }
+.bench-chart .fs-ocfs2 { --fs: var(--fs-ocfs2); }
+.bench-chart .fs-gfs2 { --fs: var(--fs-gfs2); }
+.bench-chart .bc-range { position: absolute; top: 50%; height: 10px; transform: translateY(-50%); border-left: 1.5px solid var(--text); border-right: 1.5px solid var(--text); opacity: .55; min-width: 3px; }
+.bench-chart .bc-range::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px solid var(--text); }
+.bench-chart .bc-val { font-family: var(--font-mono); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.bench-chart .fs-cetrafs .bc-val { font-weight: 700; }
+.bench-chart .bc-group + .bc-group { margin-top: 14px; }
+.bench-chart .bc-group-label { font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+.bench-chart .bc-limit { position: absolute; top: -4px; bottom: -4px; border-left: 2px dashed var(--danger); }
+.bench-chart .bc-limit-key { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin: -4px 0 12px; }
+.bench-chart .bc-limit-swatch { width: 0; height: 14px; border-left: 2px dashed var(--danger); }
+.bench-chart .over .bc-val { color: var(--danger); }
+.bench-legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 14px 0; font-size: 14px; }
+.bench-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.bench-legend i { width: 14px; height: 14px; border-radius: 3px; background: var(--fs); }
+.bench-legend .fs-cetrafs { --fs: var(--fs-cetrafs); }
+.bench-legend .fs-ocfs2 { --fs: var(--fs-ocfs2); }
+.bench-legend .fs-gfs2 { --fs: var(--fs-gfs2); }
+.bench-results { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 20px 0; }
+.bench-results .br { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
+.bench-results .br b { display: block; font-size: 26px; line-height: 1.15; color: var(--fs-cetrafs); font-variant-numeric: tabular-nums; }
+.bench-results .br span { display: block; font-size: 13.5px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+@media (max-width: 800px) { .bench-results { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+  .bench-chart .bc-row { grid-template-columns: 88px 1fr 62px; gap: 8px; font-size: 12.5px; }
+  .docs-content figure.bench-chart { padding: 14px 12px 12px; }
+}

@@ -1,0 +1,135 @@
+# cetrafs 0.11.1, OCFS2 and GFS2 as a shared VM datastore, measured
+# 14 December 2026. Source: docs/benchmark-2026-12-14.md in the cetrafs
+# repository. Every value is [median, lowest pass, highest pass].
+# Read by the bench-bars and bench-groups shortcodes.
+
+filesystems:
+  - { key: cetrafs, label: "cetrafs 0.11.1" }
+  - { key: ocfs2,   label: "OCFS2 1.8.8" }
+  - { key: gfs2,    label: "GFS2 3.6.1" }
+
+charts:
+  # ---- FC: all-flash array, kernel 7.3.6 ----
+  fc-install:
+    title: "Installing: writing each new disk from start to end"
+    unit: "MiB/s"
+    better: higher
+    values:
+      cetrafs: [1410, 1312, 1542]
+      ocfs2:   [1256, 613, 1454]
+      gfs2:    [692, 361, 702]
+  fc-fill:
+    title: "Filling: random writes into empty parts of the disks"
+    unit: "writes per second"
+    better: higher
+    values:
+      cetrafs: [12360, 11267, 13136]
+      ocfs2:   [10219, 3724, 10576]
+      gfs2:    [2464, 1842, 2729]
+  fc-steady:
+    title: "Everyday use: mixed reads and writes on data already there"
+    unit: "operations per second"
+    better: higher
+    values:
+      cetrafs: [64851, 55851, 66484]
+      ocfs2:   [59780, 46942, 65258]
+      gfs2:    [59605, 55365, 65158]
+  fc-randread:
+    title: "Random reads"
+    unit: "reads per second"
+    better: higher
+    values:
+      cetrafs: [152980, 111920, 161253]
+      ocfs2:   [152442, 145117, 157302]
+      gfs2:    [135677, 133916, 147675]
+  fc-boot:
+    title: "Booting: reading the installed part back"
+    unit: "MiB/s"
+    better: higher
+    values:
+      cetrafs: [5889, 5567, 6074]
+      ocfs2:   [5822, 5810, 6105]
+      gfs2:    [5729, 5615, 5828]
+  fc-first:
+    title: "New VMs' first writes, all nodes at once"
+    unit: "writes per second"
+    better: higher
+    values:
+      cetrafs: [28295, 26887, 30752]
+      ocfs2:   [5262, 4978, 5806]
+      gfs2:    [3053, 2596, 3495]
+  fc-first-p99:
+    title: "New VMs' first writes: wait time"
+    unit: "ms, 99 in 100 requests answered within"
+    better: lower
+    decimals: 0
+    values:
+      cetrafs: [67.6, 63.2, 68.7]
+      ocfs2:   [213, 181, 223]
+      gfs2:    [167, 148, 225]
+  fc-clone:
+    title: "Clone storm: every node writes two new 4 GiB disks at once"
+    unit: "MiB/s"
+    better: higher
+    values:
+      cetrafs: [502, 472, 552]
+      ocfs2:   [433, 431, 488]
+      gfs2:    [359, 325, 387]
+  fc-density:
+    title: "More and more VMs, each asking for 300 operations a second"
+    unit: "ms, 99 in 100 requests answered within"
+    better: lower
+    limit: 10
+    limit_label: "10 ms: past this line, the filesystem is no longer keeping up"
+    decimals: 1
+    groups:
+      - label: "4 VMs per node"
+        values: { cetrafs: 3.95, ocfs2: 5.21, gfs2: 4.95 }
+      - label: "8 VMs per node"
+        values: { cetrafs: 4.18, ocfs2: 6.65, gfs2: 5.73 }
+      - label: "16 VMs per node"
+        values: { cetrafs: 5.54, ocfs2: 8.72, gfs2: 6.91 }
+      - label: "32 VMs per node"
+        values: { cetrafs: 6.72, ocfs2: 15.3, gfs2: 8.85 }
+
+  # ---- NAS: spinning disks over 1 Gbit iSCSI, kernel 7.3.8 ----
+  nas-fill:
+    title: "Filling: random writes into empty parts of the disks"
+    unit: "writes per second"
+    better: higher
+    values:
+      cetrafs: [995, 962, 998]
+      ocfs2:   [624, 620, 631]
+      gfs2:    [563, 534, 592]
+  nas-steady:
+    title: "Everyday use: mixed reads and writes on data already there"
+    unit: "operations per second"
+    better: higher
+    values:
+      cetrafs: [1593, 1324, 1682]
+      ocfs2:   [1148, 1113, 1212]
+      gfs2:    [1547, 1545, 1548]
+  nas-randread:
+    title: "Random reads"
+    unit: "reads per second"
+    better: higher
+    values:
+      cetrafs: [1090, 927, 1257]
+      ocfs2:   [793, 791, 797]
+      gfs2:    [1000, 990, 1010]
+  nas-first:
+    title: "New VMs' first writes, all nodes at once"
+    unit: "writes per second"
+    better: higher
+    values:
+      cetrafs: [1908, 1600, 2050]
+      ocfs2:   [633, 548, 702]
+      gfs2:    [1367, 1345, 1389]
+  nas-first-p99:
+    title: "New VMs' first writes: wait time"
+    unit: "ms, 99 in 100 requests answered within"
+    better: lower
+    values:
+      cetrafs: [709, 684, 919]
+      ocfs2:   [10670, 7751, 11476]
+      gfs2:    [1434, 1267, 1602]

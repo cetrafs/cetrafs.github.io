@@ -10,7 +10,7 @@ cetrafs is a **clustered, shared-disk filesystem for Linux**. Several hosts moun
 It ships as two parts:
 
 - an **out-of-tree kernel module**, `cetrafs.ko`, which registers the `cetrafs` filesystem type;
-- four **userspace tools**: `mkfs.cetra` (create a volume), `fsck.cetra` (check and repair one), `defrag.cetra` (defragment a file online) and `growfs.cetra` (grow a volume into a larger device).
+- six **userspace tools**: `mkfs.cetra` (create a volume), `fsck.cetra` (check and repair one), `defrag.cetra` (defragment a file online), `growfs.cetra` (grow a volume into a larger device), `label.cetra` (show or change a volume's label) and `caw-probe.cetra` (check that the storage supports compare-and-write).
 
 ## How it differs from other cluster filesystems
 

@@ -57,6 +57,8 @@ Metadata operations, on a 5 GiB iSCSI LUN with atomic CAW:
 
 ## As a shared VM datastore, with OCFS2 and GFS2
 
+The same results with charts and in plain terms: [December 2026: cetrafs, OCFS2 and GFS2 as a VM datastore](/docs/benchmarks/2026-12-vm-datastore/).
+
 In December 2026 cetrafs 0.11.1, OCFS2 1.8.8 and GFS2 3.6.1 were measured as what cetrafs is built for: three Proxmox VE nodes on one shared device, several VMs per node, each on its own sparse image, every node working at once. Each filesystem was freshly created with its documented settings for VM images and mounted at the same path on all three nodes; cetrafs with defaults and `nofilelock`. Three passes, the filesystems taking turns; the tables give the median, with the lowest and highest pass in brackets.
 
 The FC rig: three Xeon Gold 5420+ nodes on kernel 7.3.6, 32 Gbit FC with four active paths, one 2 TiB LUN on an enterprise all-flash array cut into three equal slices, one per filesystem. Four VMs per node with 8 GiB images. **install** writes the first 1 GiB of each image sequentially in 1 MiB writes; **fill** writes random 64 KiB blocks into the image, mostly into holes, with a guest flush every 32 writes; **steady** is random 4 KiB, 70% reads, on written data; **randread** is random 4 KiB reads; **boot** reads the installed part back. Rates are summed over the three nodes.
