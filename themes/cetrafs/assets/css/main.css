@@ -534,3 +534,15 @@ img { max-width: 100%; }
   .bench-chart .bc-row { grid-template-columns: 88px 1fr 62px; gap: 8px; font-size: 12.5px; }
   .docs-content figure.bench-chart { padding: 14px 12px 12px; }
 }
+
+/* ---------- storage comparison table (intro/shared-storage) ---------- */
+.docs-content .compare-table { overflow-x: auto; margin: 18px 0 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.docs-content .compare-table table { display: table; margin: 0; border: 0; min-width: 980px; font-size: 13.5px; }
+.docs-content .compare-table th, .docs-content .compare-table td { vertical-align: top; line-height: 1.4; padding: 8px 10px; }
+.docs-content .compare-table th:first-child, .docs-content .compare-table td:first-child {
+  position: sticky; left: 0; z-index: 1; background: var(--surface); min-width: 170px; box-shadow: 1px 0 0 var(--border);
+}
+.docs-content .compare-table th:nth-child(2), .docs-content .compare-table td:nth-child(2) {
+  background: color-mix(in srgb, var(--fs-cetrafs) 10%, var(--surface)); font-weight: 600;
+}
+.docs-content .compare-table th:nth-child(2) { color: var(--fs-cetrafs); }

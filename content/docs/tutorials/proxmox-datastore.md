@@ -102,7 +102,7 @@ Create a VM in the web UI or with `qm create`, with its disk on the `cetrafs` st
 
 | Setting | Value | Why |
 |---|---|---|
-| Format | **raw** | qcow2 fragments badly on any extent-based filesystem |
+| Format | **qcow2** | Snapshots and linked clones for every disk, and the file grows as the guest writes |
 | Cache | **None** (`cache=none`) | Direct I/O, Proxmox's default for shared storage and the path cetrafs is tuned for |
 | Async IO | **Default** (`io_uring`), or `native` | Writes arrive in file order and the image stays in long extents. `threads` lays it down in pieces. |
 | Discard | **on** (`discard=on`) | A guest's TRIM frees space on the volume, and from there on a thin LUN |
@@ -112,7 +112,7 @@ Create a VM in the web UI or with `qm create`, with its disk on the `cetrafs` st
 For example, for VM 100 with a 32 GiB disk:
 
 ```sh
-qm set 100 --scsihw virtio-scsi-single --scsi0 cetrafs:32,format=raw,iothread=1,discard=on
+qm set 100 --scsihw virtio-scsi-single --scsi0 cetrafs:32,format=qcow2,iothread=1,discard=on
 ```
 
 The reasons and the measurements behind these settings are in [Configure VM disks for cetrafs](/docs/how-tos/configure-vm-disks/).
@@ -139,12 +139,12 @@ cat /proc/fs/cetrafs/*/info       # free space, Zone Group ownership, counters
 ## What you built
 
 - One LUN, mounted on every Proxmox node and registered as **shared** directory storage.
-- VMs whose disks live directly on cetrafs, using **raw + cache=none**, with qemu's default `aio`.
+- VMs whose disks live directly on cetrafs, using **qcow2 + cache=none**, with qemu's default `aio`.
 - **Live migration** through `nofilelock`, with Proxmox's cluster layer and HA keeping writers apart.
 
 ## Next
 
-- Compare this with the other ways to share a SAN between Proxmox nodes: [Shared storage for Proxmox VE without Ceph](/docs/concepts/proxmox-shared-storage/).
+- Compare this with the other ways to share a SAN between Proxmox nodes: [Shared storage for virtualization: every option compared](/docs/intro/shared-storage/).
 - Set up monitoring: [Monitor a volume](/docs/how-tos/monitor/).
 - Plan for failures: [Recover from a node failure](/docs/how-tos/recover-node-failure/).
 - Validate the stack before trusting it: [Validate a storage stack before deployment](/docs/how-tos/validate-storage-stack/).

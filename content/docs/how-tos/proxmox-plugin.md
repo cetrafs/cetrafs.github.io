@@ -177,6 +177,6 @@ Removing the storage doesn't touch the data on the LUN. Once no cetrafs storage 
 
 ## Related
 
-- [Configure VM disks for cetrafs](/docs/how-tos/configure-vm-disks/): raw, `cache=none`, the default `aio`, `discard=on`.
-- [Shared storage for Proxmox VE without Ceph](/docs/concepts/proxmox-shared-storage/).
+- [Configure VM disks for cetrafs](/docs/how-tos/configure-vm-disks/): qcow2, `cache=none`, the default `aio`, `discard=on`.
+- [Shared storage for virtualization: every option compared](/docs/intro/shared-storage/).
 - The plugin's [README]({{< param pluginRepoURL >}}#readme) has more detail, including several LUNs on one target.

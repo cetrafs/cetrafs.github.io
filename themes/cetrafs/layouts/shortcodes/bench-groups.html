@@ -6,7 +6,7 @@
 */ -}}
 {{- $run := .Get "run" -}}
 {{- $id := .Get "chart" -}}
-{{- $d := index site.Data.benchmarks $run -}}
+{{- $d := index hugo.Data.benchmarks $run -}}
 {{- if not $d }}{{ errorf "bench-groups: no data/benchmarks/%s.yaml (%s)" $run .Position }}{{ end -}}
 {{- $c := index $d.charts $id -}}
 {{- if not $c }}{{ errorf "bench-groups: no chart %q in %s (%s)" $id $run .Position }}{{ end -}}

@@ -32,7 +32,8 @@ The documentation is split into four kinds, according to what you need at the mo
 
 ## Where to start
 
+- **Choosing shared storage for VMs?** [Shared storage for virtualization: every option compared](/docs/intro/shared-storage/) puts cetrafs, shared LVM, ZFS, NFS, Ceph, GFS2 and OCFS2 side by side.
 - **Evaluating cetrafs?** Read [What is cetrafs?](/docs/intro/), then [Project status](/docs/intro/status/) and [Limits and unsupported operations](/docs/reference/limits/). Those three pages will tell you whether it fits your workload. Quick answers are in the [FAQ](/docs/intro/faq/).
 - **Want to try it?** Follow [Your first cetrafs volume](/docs/tutorials/first-volume/). It runs on any supported Linux host using a loop device.
-- **Deploying on Proxmox VE?** See how it compares in [Shared storage for Proxmox VE without Ceph](/docs/concepts/proxmox-shared-storage/), then [install cetrafs and the storage plugin](/docs/how-tos/install-proxmox/) and [add the storage](/docs/how-tos/proxmox-plugin/). [Build a Proxmox VE shared datastore](/docs/tutorials/proxmox-datastore/) walks through the same setup by hand, and the [VM disk settings](/docs/how-tos/configure-vm-disks/) guide covers the VMs.
+- **Deploying on Proxmox VE?** See how it compares in [Shared storage for virtualization: every option compared](/docs/intro/shared-storage/), then [install cetrafs and the storage plugin](/docs/how-tos/install-proxmox/) and [add the storage](/docs/how-tos/proxmox-plugin/). [Build a Proxmox VE shared datastore](/docs/tutorials/proxmox-datastore/) walks through the same setup by hand, and the [VM disk settings](/docs/how-tos/configure-vm-disks/) guide covers the VMs.
 - **Something went wrong?** See [Troubleshooting](/docs/reference/troubleshooting/) and [Recover from a node failure](/docs/how-tos/recover-node-failure/).

@@ -1,17 +1,17 @@
 ---
 weight: 345
 title: "Configure VM disks for cetrafs"
-description: "Use raw images, cache=none, the default aio mode, no preallocation and discard=on for VM disks on cetrafs, and why aio=threads should be avoided."
+description: "Use qcow2 images, cache=none, the default aio mode, no preallocation and discard=on for VM disks on cetrafs, and why aio=threads should be avoided."
 toc: true
 ---
 
 ## The short version
 
 ```sh
-qm set <vmid> --scsi0 <storage>:<vmid>/<disk>,iothread=1,discard=on
+qm set <vmid> --scsi0 <storage>:32,format=qcow2,iothread=1,discard=on    # a new 32 GiB disk
 ```
 
-- **Format:** raw
+- **Format:** qcow2
 - **Cache:** none (`cache=none`, which is `O_DIRECT`)
 - **Async IO:** leave the default, `io_uring`, or use `native`. Not `threads`.
 - **Discard:** on, so a guest's TRIM frees space
@@ -36,15 +36,13 @@ Reading such an image is no slower. But a file has a limit of about 258,000 exte
 
 In the web UI: **VM → Hardware → Hard Disk → Edit → Advanced → Async IO: Default (io_uring)**. If a disk was set to `threads` on the advice of an earlier version of this page, set it back. The image keeps the layout it has: to lay it out again, move the disk, or run [`defrag.cetra`](/docs/how-tos/defragment/) on a default mount.
 
-## Prefer raw images
+## Use qcow2 images
 
-qcow2 allocates in 64 KiB clusters and scatters them, so its backing file fragments badly. Under random guest I/O, a 32 GiB qcow2 image reached **28,659 extents**; an 8 GiB raw image had **16**. Every extent is metadata the filesystem has to store, look up and journal. The [defragmenter](/docs/how-tos/defragment/) can repair it, but a raw image with a handful of extents doesn't need it.
+qcow2 is qemu's own disk format, and on cetrafs it's the one to use. It gives each VM disk its own snapshots, any of which you can roll back to, linked clones from templates, and a file that grows as the guest writes. Proxmox uses it for disks on cetrafs when you pick the **QEMU image format (qcow2)** in the disk dialog, or `format=qcow2` on the command line.
 
-If you must use qcow2, create it with 1 MiB clusters. That makes the L2 tables 16× smaller, so qemu's default L2 cache covers the whole image, and cuts fragmentation by about the same factor:
+cetrafs gives a qcow2 file long runs of space as it grows, so the image stays in a few large pieces. Measured on an FC array, a qcow2 disk filled by a guest ended up in about 900 extents on cetrafs, against 26,371 on GFS2 ([Benchmarks](/docs/benchmarks/2026-12-single-host/)).
 
-```sh
-qemu-img create -f qcow2 -o cluster_size=1M /mnt/cetra/images/<vmid>/vm-<vmid>-disk-0.qcow2 32G
-```
+Raw images work too. They give up qcow2's snapshots and clones, so use them only for a disk you'll never snapshot.
 
 ## Use `cache=none`
 
