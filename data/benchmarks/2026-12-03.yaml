@@ -1,0 +1,44 @@
+# cetrafs 0.10.6, GFS2, OCFS2 and Proxmox shared LVM on one FC LUN, one
+# host doing the I/O, measured 2-3 December 2026. Source: the cetrafs
+# repository, docs/internal/benchmarks/shared-storage-2026-12/.
+# VM tests are single runs (cetrafs: the mean of two), host tests the median
+# of three; no ranges, so every value is a single number.
+# Read by the bench-bars shortcode.
+
+filesystems:
+  - { key: cetrafs, label: "cetrafs 0.10.6" }
+  - { key: gfs2,    label: "GFS2" }
+  - { key: ocfs2,   label: "OCFS2" }
+  - { key: lvm,     label: "shared LVM" }
+
+charts:
+  vm-qcow2-qd1:
+    title: "Inside a VM, qcow2 disk: one request at a time"
+    unit: "reads per second"
+    better: higher
+    values: { cetrafs: 947, gfs2: 716, ocfs2: 514 }
+  vm-qcow2-qd32:
+    title: "Inside a VM, qcow2 disk: many requests at once"
+    unit: "MiB/s read"
+    better: higher
+    values: { cetrafs: 380, gfs2: 321, ocfs2: 352 }
+  vm-fill:
+    title: "Filling a new 4 × 10 GB disk inside a VM"
+    unit: "seconds (shared LVM: preallocated, nothing to allocate)"
+    better: lower
+    values: { cetrafs: 100, gfs2: 233, ocfs2: 127, lvm: 92 }
+  vm-extents:
+    title: "Pieces the qcow2 image ended up in"
+    unit: "extents"
+    better: lower
+    values: { cetrafs: 900, gfs2: 26371, ocfs2: 810 }
+  host-randread:
+    title: "On the host: random reads, many at once"
+    unit: "reads per second"
+    better: higher
+    values: { cetrafs: 112810, gfs2: 80275, ocfs2: 71407, lvm: 96914 }
+  host-mixed:
+    title: "On the host: 70% reads, 30% writes"
+    unit: "reads per second"
+    better: higher
+    values: { cetrafs: 41250, gfs2: 34511, ocfs2: 23332, lvm: 38356 }

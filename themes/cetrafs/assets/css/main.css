@@ -507,6 +507,7 @@ img { max-width: 100%; }
 .bench-chart .fs-cetrafs { --fs: var(--fs-cetrafs); }
 .bench-chart .fs-ocfs2 { --fs: var(--fs-ocfs2); }
 .bench-chart .fs-gfs2 { --fs: var(--fs-gfs2); }
+.bench-chart .fs-lvm { --fs: var(--muted); }
 .bench-chart .bc-range { position: absolute; top: 50%; height: 10px; transform: translateY(-50%); border-left: 1.5px solid var(--text); border-right: 1.5px solid var(--text); opacity: .55; min-width: 3px; }
 .bench-chart .bc-range::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px solid var(--text); }
 .bench-chart .bc-val { font-family: var(--font-mono); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -523,6 +524,7 @@ img { max-width: 100%; }
 .bench-legend .fs-cetrafs { --fs: var(--fs-cetrafs); }
 .bench-legend .fs-ocfs2 { --fs: var(--fs-ocfs2); }
 .bench-legend .fs-gfs2 { --fs: var(--fs-gfs2); }
+.bench-legend .fs-lvm { --fs: var(--muted); }
 .bench-results { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 20px 0; }
 .bench-results .br { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
 .bench-results .br b { display: block; font-size: 26px; line-height: 1.15; color: var(--fs-cetrafs); font-variant-numeric: tabular-nums; }

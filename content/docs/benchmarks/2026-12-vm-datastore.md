@@ -1,7 +1,7 @@
 ---
 weight: -20261214
-title: "December 2026: cetrafs, OCFS2 and GFS2 as a VM datastore"
-linkTitle: "December 2026: VM datastore"
+title: "14 December 2026: cetrafs, OCFS2 and GFS2 as a VM datastore"
+linkTitle: "14 Dec 2026: VM datastore"
 description: "cetrafs 0.11.1, OCFS2 and GFS2 measured on 14 December 2026 as shared storage for VM disks, on three Proxmox VE nodes: an all-flash Fibre Channel array and a small NAS with three 5,400 rpm disks."
 toc: true
 ---

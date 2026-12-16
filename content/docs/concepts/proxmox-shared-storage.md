@@ -40,7 +40,7 @@ Proxmox logs in to a ZFS storage server over SSH, creates a zvol per disk and ex
 
 Format the LUN with a cluster filesystem, mount it on every node, and add the mount point to Proxmox as a shared directory. This gives the file-based model of NFS (thin images, qcow2 snapshots) on the SAN directly, with no server in between.
 
-GFS2 and OCFS2 are general-purpose POSIX cluster filesystems. They coordinate nodes with a distributed lock manager (DLM) that talks over the network and depends on the corosync cluster stack, so a network partition or a corosync problem becomes a storage problem. Proxmox doesn't support either one, so you integrate and upgrade them yourself. See [cetrafs vs GFS2](/docs/concepts/vs-gfs2/) for a closer comparison and measured throughput.
+GFS2 and OCFS2 are general-purpose POSIX cluster filesystems. They coordinate nodes with a distributed lock manager (DLM) that talks over the network and depends on the corosync cluster stack, so a network partition or a corosync problem becomes a storage problem. Proxmox doesn't support either one, so you integrate and upgrade them yourself. See [cetrafs vs GFS2](/docs/concepts/vs-gfs2/) for a closer comparison, and [Benchmarks](/docs/benchmarks/) for measurements.
 
 ## cetrafs
 

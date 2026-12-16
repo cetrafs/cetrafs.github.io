@@ -14,7 +14,7 @@ On one host with one array, filesystems mostly tie: once the array is saturated,
 | `bench/cluster` | **provision** | How fast can all hosts create and fill new VM disks at once: clones, and new thin disks? |
 | `bench/vm` | **a VM disk's life** | How does each phase of a disk's life go when every host runs several VMs: create, install, fill, steady use, random reads, boot? |
 
-A comparison of three filesystems takes about 45 minutes with `bench/cluster` and about 1.5 hours with `bench/vm` (3 passes each), or about 15 minutes each in quick mode (1 pass). The results of both on an FC array and on a spinning-disk NAS are on the [performance page](/docs/concepts/performance/#as-a-shared-vm-datastore-with-ocfs2-and-gfs2).
+A comparison of three filesystems takes about 45 minutes with `bench/cluster` and about 1.5 hours with `bench/vm` (3 passes each), or about 15 minutes each in quick mode (1 pass). The results of both on an FC array and on a spinning-disk NAS are in [Benchmarks](/docs/benchmarks/2026-12-vm-datastore/).
 
 ## What the tests do
 

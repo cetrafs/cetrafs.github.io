@@ -2,7 +2,7 @@
 weight: 450
 title: "cetrafs vs GFS2 for VM storage on a shared LUN"
 linkTitle: "cetrafs vs GFS2"
-description: "Two different answers to two different questions: when GFS2 is the right choice, when cetrafs is, and measured throughput on the same LUN."
+description: "Two different answers to two different questions: when GFS2 is the right choice, when cetrafs is, and how they measured side by side."
 toc: true
 ---
 
@@ -62,18 +62,12 @@ Every advantage on one side is paid for on the other. These are real, and none o
 - **One primitive everywhere.** Every contested claim is a single compare-and-write on one 512-byte record. There is one mutual-exclusion mechanism to reason about, not a hierarchy of them.
 - **Built for the hypervisor case.** Whole-file locking, per-node allocation regions, online defragmentation of live images and direct-I/O tuning are all designed around several hypervisors sharing one LUN.
 
-## Measured throughput
+## Measured
 
-Same host, same SAN LUN, same kernel. 3 GB written to a new file each run, on arm64.
+cetrafs and GFS2 have been measured side by side, with OCFS2, on the same arrays and the same Proxmox hosts. The results are on dated pages under [Benchmarks](/docs/benchmarks/):
 
-| Mode | cetrafs | GFS2 |
-|---|---|---|
-| `O_DIRECT` (qemu `cache=none`) | 613–710 MB/s | 283 MB/s |
-| Buffered, synchronous (`oflag=sync`) | 340–369 MB/s | 241–242 MB/s |
-
-**How the numbers were taken.** The cetrafs figures are the range across 8 runs spread over three nodes; the spread within one node was as wide as the spread between nodes. The GFS2 figures are single runs taken at a different time. The array also carries other production load, and back-to-back runs of the same command have differed by up to 30%. Treat these as indicative, not as a controlled benchmark: the factor between the two matters more than the exact digits.
-
-**Method:** `dd if=/dev/zero of=<new file> bs=1M count=3000` with `oflag=direct` or `oflag=sync`, using a new filename every run so block allocation is actually exercised. Both are durable writes. This is one workload on one array, and your own measurements should decide anything that matters.
+- [14 December 2026](/docs/benchmarks/2026-12-vm-datastore/): three hosts working at once. The biggest gap is in writes into new space in thin VM disks: 12,360 writes a second on cetrafs against 2,464 on GFS2 on an all-flash array. Reads and rewrites of data already written are close.
+- [3 December 2026](/docs/benchmarks/2026-12-single-host/): one host, inside a VM and on the host, with shared LVM as a reference.
 
 ## Where this leaves it
 

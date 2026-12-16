@@ -1,7 +1,8 @@
 {{- /*
   Horizontal bar chart of one benchmark result, one bar per filesystem.
   Usage: {{< bench-bars run="2026-12-14" chart="fc-fill" >}}
-  Data: data/benchmarks/<run>.yaml, charts.<chart>.values.<fs> = [median, low, high].
+  Data: data/benchmarks/<run>.yaml, charts.<chart>.values.<fs> = [median, low, high],
+  or a single number when the run has no range.
   The bar is the median; the thin line across it spans the lowest to the highest pass.
 */ -}}
 {{- $run := .Get "run" -}}
@@ -14,7 +15,8 @@
 {{- $max := 0.0 -}}
 {{- range $d.filesystems -}}
   {{- with index $c.values .key -}}
-    {{- $hi := float (index . 2) -}}{{- if gt $hi $max }}{{ $max = $hi }}{{ end -}}
+    {{- $hi := 0.0 }}{{ if reflect.IsSlice . }}{{ $hi = float (index . 2) }}{{ else }}{{ $hi = float . }}{{ end -}}
+    {{- if gt $hi $max }}{{ $max = $hi }}{{ end -}}
   {{- end -}}
 {{- end -}}
 {{- $max = mul $max 1.02 -}}
@@ -27,12 +29,16 @@
   {{- range $d.filesystems }}
     {{- $fs := . }}
     {{- with index $c.values $fs.key }}
-    {{- $med := float (index . 0) }}{{ $lo := float (index . 1) }}{{ $hi := float (index . 2) }}
+    {{- $ranged := reflect.IsSlice . }}
+    {{- $med := 0.0 }}{{ $lo := 0.0 }}{{ $hi := 0.0 }}
+    {{- if $ranged }}{{ $med = float (index . 0) }}{{ $lo = float (index . 1) }}{{ $hi = float (index . 2) }}{{ else }}{{ $med = float . }}{{ $lo = $med }}{{ $hi = $med }}{{ end }}
     <div class="bc-row fs-{{ $fs.key }}">
       <span class="bc-label">{{ $fs.label }}</span>
-      <span class="bc-track" title="median {{ lang.FormatNumber $dec $med }}, lowest pass {{ lang.FormatNumber $dec $lo }}, highest {{ lang.FormatNumber $dec $hi }}">
+      <span class="bc-track"{{ if $ranged }} title="median {{ lang.FormatNumber $dec $med }}, lowest pass {{ lang.FormatNumber $dec $lo }}, highest {{ lang.FormatNumber $dec $hi }}"{{ end }}>
         <span class="bc-bar" style="width:{{ printf "%.2f" (mul (div $med $max) 100) }}%"></span>
+        {{- if $ranged }}
         <span class="bc-range" style="left:{{ printf "%.2f" (mul (div $lo $max) 100) }}%;width:{{ printf "%.2f" (mul (div (sub $hi $lo) $max) 100) }}%"></span>
+        {{- end }}
       </span>
       <span class="bc-val">{{ lang.FormatNumber $dec $med }}</span>
     </div>
