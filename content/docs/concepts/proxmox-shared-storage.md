@@ -55,7 +55,7 @@ In Proxmox, a cetrafs volume is a **shared, file-based storage**. The [storage p
 
 The trade-offs:
 
-- **It is out of tree.** It runs on specific kernels, including Proxmox VE's `7.0.14-*-pve`, and DKMS rebuilds it for each kernel. See [Project status](/docs/intro/status/).
+- **It is out of tree.** It runs on Linux 7.0 to 7.3, which includes Proxmox VE 9's kernels, and DKMS rebuilds it for each kernel. See [Project status](/docs/intro/status/).
 - **The LUN must support COMPARE AND WRITE** for more than one node to mount it. Arrays that support VMware VAAI generally do; [check yours](/docs/how-tos/check-caw/) first.
 - **You still need fencing.** cetrafs fences itself when its lease is revoked, but it cannot power off a hung host. Proxmox HA has to do that. See [Fencing and split-brain](/docs/concepts/fencing/).
 - **Raw is the recommended format.** qcow2 works and gives Proxmox snapshots, but it fragments badly on cetrafs. See [Configure VM disks for cetrafs](/docs/how-tos/configure-vm-disks/).

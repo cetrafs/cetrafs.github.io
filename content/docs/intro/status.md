@@ -120,7 +120,7 @@ Every module change since 0.10.4 came with a suite that reproduces the fault and
 
 | | Supported | Notes |
 |---|---|---|
-| Kernels | `7.0.14`, `7.1.8+deb13` (Debian), `7.2.11`, `7.3.4` (Debian); Proxmox VE `7.0.14-*-pve` and `7.3.6-1-pve` | DKMS builds the module for kernels 7.0 to 7.3 and skips any other. |
+| Kernels | `7.0.14`, `7.1.8+deb13` (Debian), `7.2.11`, `7.3.4` (Debian); Proxmox VE `7.0.14-*-pve`, `7.3.6-1-pve` and `7.3.8-1-pve` | DKMS builds the module for kernels 7.0 to 7.3 and skips any other. |
 | Architectures | amd64, arm64 | The kernel must use 4 KiB pages. The on-disk format is little-endian and portable; only little-endian hosts are tested. |
 | Storage | Any block device for one node. For a cluster, a SCSI LUN with COMPARE AND WRITE, with 512-byte or 4 KiB logical blocks, single-path or dm-multipath | NVMe and NVMe over Fabrics devices work on one node only: NVMe compare-and-write isn't wired up. |
 | Array cache | Non-volatile or write-through | cetrafs orders its writes with cache flushes. An array that acknowledges a flush before the data is safe breaks that ordering, and nothing on the host can detect it. |
