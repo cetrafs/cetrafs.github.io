@@ -50,7 +50,7 @@ enableGitInfo = true
   # The latest cetrafs-proxmox release: the GitHub release tag and the version
   # of the pve-storage-cetrafs packages. The single place to change it; content
   # pages use the {{< plugin-version >}} shortcode.
-  pluginVersion = "0.4"
+  pluginVersion = "0.6"
   pluginRepoURL = "https://github.com/cetrafs/cetrafs-proxmox"
   # The cetrafs source repository: GitHub link in the topbar (with the star
   # count once it reaches repoStarsMin), "Source" in the footer, structured data.
