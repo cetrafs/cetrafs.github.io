@@ -99,17 +99,18 @@ Every Linux virtualization platform built on qemu and KVM, from Proxmox VE to li
 | **VMs can move between hosts** | ✅ | ✅ | ❌ one host at a time | 🟡 copies, not shared | ✅ | ✅ | ✅ | ✅ |
 | **Uses the SAN you already have** | ✅ iSCSI or FC | ✅ | ❌ | ❌ | 🟡 only a ZFS server | ❌ needs a file server | ❌ needs disks in every host | ✅ |
 | **Thin disks** (space used only when written) | ✅ | ❌ full size from day one | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Snapshots** | ✅ qcow2 | 🟡 Proxmox 9.3+, as qcow2 volume chains | ✅ | 🟡 roll back to the latest only | 🟡 roll back to the latest only | ✅ qcow2 | ✅ | ✅ qcow2 |
+| **Snapshots** | ✅ qcow2 | 🟡 Proxmox 9.3+, as qcow2 volume chains | ✅ | 🟡 going back to an older one deletes the newer ones | 🟡 going back to an older one deletes the newer ones | ✅ qcow2 | ✅ | ✅ qcow2 |
 | **Clones from a template** | ✅ | ❌ full copies | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Disks as qcow2 files** | ✅ | 🟡 inside volumes, on some platforms | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
-| **Extra things to run** | ✅ nothing | ✅ nothing | ✅ nothing | ✅ nothing | 🟡 root SSH into the storage | 🟡 a file server | ❌ a storage cluster | ❌ lock manager and fencing |
+| **Extra things to run** | ✅ nothing | ✅ nothing | ✅ nothing | ✅ nothing | 🟡 root SSH into the storage, or TrueNAS's own plugin | 🟡 a file server | ❌ a storage cluster | ❌ lock manager and fencing |
 | **Drives you buy per TB of VMs** | ✅ the array's RAID | ✅ the array's RAID | ✅ | ✅ | ✅ | ✅ | ❌ about 3 TB | ✅ the array's RAID |
-| **When a host dies, the other hosts…** | ✅ carry on | ✅ carry on | ❌ can't reach its disks | 🟡 restart its VMs from the last copy | ✅ carry on | ✅ carry on, unless it was the file server | ✅ carry on | 🟡 wait until it's fenced |
+| **When a host dies, VMs on the other hosts…** | ✅ keep running | ✅ keep running | ✅ keep running | ✅ keep running | ✅ keep running | ✅ keep running | ✅ keep running | 🟡 freeze until it's fenced |
+| **…and its own VMs** | ✅ boot on another host | ✅ boot on another host | ❌ wait for that host to come back | 🟡 boot on another host from the last copy | ✅ boot on another host | ✅ boot on another host | ✅ boot on another host | ✅ boot on another host |
 | **Ready to use** | 🟡 a plugin for Proxmox; a shared folder elsewhere | ✅ | ✅ | ✅ | 🟡 Proxmox only | ✅ | ✅ | ❌ you build the cluster stack |
 
 </div>
 
-On every shared option, the dead host's own VMs restart on another host only after your HA manager has fenced it, powered it off, so it can't write to their disks any more. The row shows what happens to everyone else meanwhile.
+A dead host's VMs are lost from memory and boot again from their disks on another host; no storage avoids that (only a feature that mirrors a VM's memory to a second host, like VMware Fault Tolerance, does). On every shared option they boot only after your HA manager has fenced the dead host, powered it off, so it can't write to their disks any more.
 
 Read the table by column: every option except cetrafs has at least one ❌ that matters for a cluster of hosts on a SAN.
 
@@ -154,14 +155,14 @@ Thin logical volumes with snapshots, on disks inside one host.
 ZFS on the disks inside each host, with a replication job (Proxmox's, or `zfs send` elsewhere) copying the disks to another host on a schedule.
 
 - **Good:** thin, checksums, snapshots, compression. Great for a single host.
-- **Hurts:** it isn't shared. After a host dies, its VMs restart from the last copy, and everything written since is lost. Snapshots roll back only to the latest one.
+- **Hurts:** it isn't shared. After a host dies, its VMs restart from the last copy, and everything written since is lost. Going back to an older snapshot deletes every snapshot taken after it.
 
-### ZFS over iSCSI (Proxmox VE)
+### ZFS over iSCSI and the TrueNAS plugin (Proxmox VE)
 
-A Proxmox VE storage type: Proxmox logs in to a ZFS storage server over SSH, creates a volume for each disk and exports it over iSCSI.
+Proxmox drives a ZFS storage server, creating a volume for each disk and exporting it over iSCSI. The built-in ZFS over iSCSI storage type does it by logging in to the server as root over SSH. TrueNAS's own plugin, installed separately on every node, does it through the TrueNAS API instead, with no SSH, and can also use NVMe/TCP.
 
-- **Good:** shared, thin, snapshots.
-- **Hurts:** Proxmox only. It works only with a storage server running ZFS and one of the iSCSI targets Proxmox knows, not with a typical FC or iSCSI array, and Proxmox needs root SSH access to that server.
+- **Good:** shared, thin, snapshots, clones.
+- **Hurts:** Proxmox only, and only with a storage server running ZFS: the built-in type with one of the iSCSI targets Proxmox knows, the plugin with TrueNAS 25.10 or later. Not with a typical FC or iSCSI array. Going back to an older snapshot deletes every snapshot taken after it.
 
 ### NFS
 
