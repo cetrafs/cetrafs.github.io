@@ -2,11 +2,17 @@
 weight: -20261203
 title: "3 December 2026: cetrafs, GFS2, OCFS2 and shared LVM on one host"
 linkTitle: "3 Dec 2026: one host, with shared LVM"
-description: "cetrafs 0.10.6, GFS2, OCFS2 and Proxmox shared LVM measured on 2 and 3 December 2026 on the same FC LUN: inside a VM, raw and qcow2 disks, and on the host."
+description: "An older version, kept to show how performance has evolved: cetrafs 0.10.6, GFS2, OCFS2 and Proxmox shared LVM measured on 2 and 3 December 2026 on the same FC LUN, inside a VM and on the host."
 toc: true
 ---
 
-**Measured on 2 and 3 December 2026** with cetrafs 0.10.6. For the newer, larger comparison, with three hosts working at once, see [14 December 2026: cetrafs, OCFS2 and GFS2 as a VM datastore](/docs/benchmarks/2026-12-vm-datastore/).
+{{< callout type="warning" title="An old version: kept to show how performance has evolved" >}}
+These numbers are from **cetrafs 0.10.6**. The releases since then have made it much faster: writes into new and empty VM disks, reads of large fragmented disks and random writes in 0.10.7; rewrites of VM disks on io_uring, Proxmox's default, and writes into preallocated disks in 0.11.1. See [what changed](/docs/intro/status/#what-changed-in-0111).
+
+This page stays as a record of where cetrafs was. For how the current release performs, see [14 December 2026: cetrafs, OCFS2 and GFS2 as a VM datastore](/docs/benchmarks/2026-12-vm-datastore/).
+{{< /callout >}}
+
+**Measured on 2 and 3 December 2026** with cetrafs 0.10.6.
 
 The question: on the same shared LUN, how does a VM's disk perform on each filesystem, and how close does each get to the bare device? Shared LVM is included because it's what most Proxmox clusters use on a SAN today. It isn't a filesystem: a thick logical volume has no files, no thin disks and no qcow2, so it shows what the device gives with nothing on top.
 
