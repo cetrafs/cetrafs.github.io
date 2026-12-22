@@ -52,9 +52,9 @@ resnap.cetra list
 
 ```text
 UUID                                  DEVICE      SIZE      NODES           LABEL
-2470976c-ff1a-457b-af08-cf67717eb84c  /dev/dm-3   1024.0G   mounted here    backups
-8e2aa810-8ba4-430c-a1cb-ebf8db48505d  /dev/dm-4   1024.0G   mounted here    vmstore  [same UUID as another device]
-8e2aa810-8ba4-430c-a1cb-ebf8db48505d  /dev/dm-5   1024.0G   3 in            vmstore  [same UUID as another device]
+1f4b2c90-62d4-4c9a-9e71-0a5f3d28c4e6  /dev/dm-3   1024.0G   mounted here    backups
+9a3d6e51-3e9b-4f06-8a2d-c4b17e09f6a3  /dev/dm-4   1024.0G   mounted here    vmstore  [same UUID as another device]
+9a3d6e51-3e9b-4f06-8a2d-c4b17e09f6a3  /dev/dm-5   1024.0G   3 in            vmstore  [same UUID as another device]
 .
 Devices marked [same UUID as another device] hold copies of one volume (an array
 snapshot, clone or replica). Give each copy its own identity with
@@ -85,8 +85,8 @@ registry row 0 (pve1): recorded as gone; the first mount reclaims it
 registry row 1 (pve2): recorded as gone; the first mount reclaims it
 registry row 2 (pve3): recorded as gone; the first mount reclaims it
 /dev/dm-5: resignatured
-  was:   UUID 8e2aa810-8ba4-430c-a1cb-ebf8db48505d, label "vmstore"
-  now:   UUID 6664cfb3-c3fc-4d82-bc41-a09ab42696cb, label "snap-8e2aa810-vmstore"
+  was:   UUID 9a3d6e51-3e9b-4f06-8a2d-c4b17e09f6a3, label "vmstore"
+  now:   UUID 73c1f8a4-1f37-4825-b0c3-7d62e81a59fb, label "snap-9a3d6e51-vmstore"
   nodes: 3 registration(s) of the original recorded as gone; the first mount reclaims them
 ```
 
@@ -107,9 +107,9 @@ resnap.cetra list
 
 ```text
 UUID                                  DEVICE      SIZE      NODES           LABEL
-2470976c-ff1a-457b-af08-cf67717eb84c  /dev/dm-3   1024.0G   mounted here    backups
-6664cfb3-c3fc-4d82-bc41-a09ab42696cb  /dev/dm-5   1024.0G   3 dead          snap-8e2aa810-vmstore
-8e2aa810-8ba4-430c-a1cb-ebf8db48505d  /dev/dm-4   1024.0G   mounted here    vmstore
+1f4b2c90-62d4-4c9a-9e71-0a5f3d28c4e6  /dev/dm-3   1024.0G   mounted here    backups
+73c1f8a4-1f37-4825-b0c3-7d62e81a59fb  /dev/dm-5   1024.0G   3 dead          snap-9a3d6e51-vmstore
+9a3d6e51-3e9b-4f06-8a2d-c4b17e09f6a3  /dev/dm-4   1024.0G   mounted here    vmstore
 ```
 
 No more duplicates. The copy has a UUID of its own, and its three registrations are marked dead.
@@ -118,7 +118,7 @@ No more duplicates. The copy has a UUID of its own, and its three registrations 
 
 ```sh
 mkdir -p /mnt/restore
-mount -t cetrafs /dev/disk/by-label/snap-8e2aa810-vmstore /mnt/restore
+mount -t cetrafs /dev/disk/by-label/snap-9a3d6e51-vmstore /mnt/restore
 ```
 
 The first mount cleans up the copy as it would after every host crashed at once: it replays the journals of the dead registrations and takes back the space they held. It doesn't wait: `pve1` finds its own old registration, marked dead, and takes it back at once. `dmesg` shows it:
