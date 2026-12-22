@@ -27,7 +27,7 @@ VMFS's internals aren't published the way cetrafs's format header is. The VMFS c
 | Block size | 1 MB, with sub-blocks for small files (VMFS5/6) | Fixed 4 KiB |
 | Maximum file size | 62 TB | 1 EiB |
 | Spanned volumes | Up to 32 extents | One block device, grown in place |
-| Snapshot resignaturing | Yes | No |
+| Snapshot resignaturing | Yes | Yes: [`resnap.cetra`](/docs/reference/resnap/), from the release after 0.11.1 |
 | UNMAP to a thin LUN | Yes (VAAI) | Yes: automatic, `fstrim`, or inline |
 | Zeroing offload | Yes (VAAI) | Yes: WRITE ZEROES |
 | Clone offload (XCOPY) | Yes (VAAI) | No |
@@ -55,7 +55,6 @@ VMFS's internals aren't published the way cetrafs's format header is. The VMFS c
 
 - **Throughput of metadata operations.** A namespace operation costs about a dozen reads and eight writes. On a LUN where each takes tens of milliseconds, that limits how fast creates and deletes can go. VMFS has had many years of work on reducing round trips.
 - **One LUN per volume.** You grow capacity by growing the LUN, not by adding extents. A volume grows in place, while in use, as VMFS can.
-- **No snapshot resignaturing.** Mounting an array-level snapshot of a volume next to the original isn't a defined workflow.
 - **No copy offload.** Cloning and copying are ordinary block I/O from the host. Space reclaim and zeroing are offloaded, through UNMAP and WRITE ZEROES.
 - **Field history.** VMFS has run in production for decades. cetrafs's evidence is a test effort larger than the filesystem itself, including two-node runs on real SAN storage: see [How cetrafs is tested](/docs/concepts/testing/).
 

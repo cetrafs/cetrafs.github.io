@@ -19,6 +19,14 @@ The current release is **{{< version >}}**. It writes on-disk format **`0x000A`*
 
 Within one format version, nodes running different builds or different kernels can share a volume. A node whose module speaks another format version is refused at mount, so two formats never share a volume.
 
+## Coming in the next release
+
+Already in the source, not yet released:
+
+- **Array snapshots, clones and replicas can be mounted beside the original.** The new [`resnap.cetra`](/docs/reference/resnap/) finds copies of a volume and gives one its own identity, to restore VM disks from it or bring it up at a disaster-recovery site. See [Mount an array snapshot beside the original](/docs/how-tos/mount-array-snapshot/).
+- **A host that replaces one that died for good can always mount.** With no free row left in the Node Registry, a mount takes over the row of a host recorded dead. See [Replace a node that is gone for good](/docs/how-tos/recover-node-failure/#replace-a-node-that-is-gone-for-good).
+- **A host whose row was recorded dead mounts again at once**, without watching its row for the stale window.
+
 ## What changed in 0.11.1
 
 A feature and speed release for VM datastores, recommended for everyone. It keeps format `0x000A`, so a 0.10 volume mounts as it is and nodes can be upgraded one at a time. One control was renamed; nothing else to configure.

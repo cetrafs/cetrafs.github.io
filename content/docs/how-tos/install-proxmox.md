@@ -11,7 +11,7 @@ A Proxmox VE node needs these packages, all in the [cetrafs apt repository](http
 | Package | Contents |
 |---|---|
 | `cetrafs-dkms` | The kernel module, built by DKMS for each kernel. |
-| `cetrafs-tools` | `mkfs.cetra`, `fsck.cetra`, `defrag.cetra`, `growfs.cetra`, `label.cetra` and `caw-probe.cetra`. |
+| `cetrafs-tools` | `mkfs.cetra`, `fsck.cetra`, `defrag.cetra`, `growfs.cetra`, `label.cetra`, `resnap.cetra` (from the release after 0.11.1) and `caw-probe.cetra`. |
 | `pve-storage-cetrafs` | The Proxmox VE storage plugin: adds a `cetrafs` storage type. |
 | `pve-storage-cetrafs-ui` | Optional: the `cetrafs` storage type in the web UI, under **Datacenter → Storage → Add → CetraFS**. Needs Proxmox VE 9. |
 
