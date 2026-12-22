@@ -13,8 +13,8 @@ The job is called **snapshot resignaturing**: the copy gets a new signature, its
 
 The example below restores a VM disk on Proxmox VE. The array steps, taking the snapshot and presenting it to a host, depend on your vendor and are left out.
 
-{{< callout type="info" title="Needs the next release" >}}
-`resnap.cetra` comes with the first cetrafs release after 0.11.1. Check that you have it with `man resnap.cetra`.
+{{< callout type="info" title="Needs cetrafs 0.11.2 or later" >}}
+`resnap.cetra` comes with `cetrafs-tools` 0.11.2. Check that you have it with `man resnap.cetra`.
 {{< /callout >}}
 
 ## Why a copy needs a new identity

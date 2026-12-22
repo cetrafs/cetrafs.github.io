@@ -46,11 +46,11 @@ When the host is back up, mount the volume again (from `fstab`, or by hand):
 sudo mount -t cetrafs <dev> /mnt/cetra
 ```
 
-It finds its own row in the Node Registry by its stable machine UUID, re-attaches, replays its own journal if anything is left in it, recounts what its stopped operations left behind, and rejoins. After an unclean shutdown the mount first watches that row for the stale window, to be sure no other machine with the same UUID is using it, and may wait for a peer replaying its journal: it can take minutes. Give `fstab` mounts a [longer systemd timeout](/docs/how-tos/mount-volume/#mount-at-boot-with-etcfstab). From the release after 0.11.1, the watch is skipped when a peer has already taken over from the node or you [declared it dead](#declare-a-fenced-host-dead): its row is then recorded dead, and the mount takes it back at once. See [the Node Registry](/docs/concepts/coordination/#the-node-registry).
+It finds its own row in the Node Registry by its stable machine UUID, re-attaches, replays its own journal if anything is left in it, recounts what its stopped operations left behind, and rejoins. After an unclean shutdown the mount first watches that row for the stale window, to be sure no other machine with the same UUID is using it, and may wait for a peer replaying its journal: it can take minutes. Give `fstab` mounts a [longer systemd timeout](/docs/how-tos/mount-volume/#mount-at-boot-with-etcfstab). Since 0.11.2 the watch is skipped when a peer has already taken over from the node or you [declared it dead](#declare-a-fenced-host-dead): its row is then recorded dead, and the mount takes it back at once. See [the Node Registry](/docs/concepts/coordination/#the-node-registry).
 
 ## Replace a node that is gone for good
 
-Install cetrafs on the new host and mount the volume. It takes a free row if there is one. From the release after 0.11.1, on a registry with no free row left, for example one sized to the cluster with `mkfs.cetra -M`, it takes over the dead node's row and recovers what that node left, as after a crash. `dmesg` says which row it took:
+Install cetrafs on the new host and mount the volume. It takes a free row if there is one. Since 0.11.2, on a registry with no free row left, for example one sized to the cluster with `mkfs.cetra -M`, it takes over the dead node's row and recovers what that node left, as after a crash. `dmesg` says which row it took:
 
 ```text
 node registration: no free row -- took over row 2, recorded dead (was pve3); recovering what it left as after a crash

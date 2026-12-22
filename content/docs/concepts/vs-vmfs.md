@@ -27,7 +27,7 @@ VMFS's internals aren't published the way cetrafs's format header is. The VMFS c
 | Block size | 1 MB, with sub-blocks for small files (VMFS5/6) | Fixed 4 KiB |
 | Maximum file size | 62 TB | 1 EiB |
 | Spanned volumes | Up to 32 extents | One block device, grown in place |
-| Snapshot resignaturing | Yes | Yes: [`resnap.cetra`](/docs/reference/resnap/), from the release after 0.11.1 |
+| Snapshot resignaturing | Yes | Yes: [`resnap.cetra`](/docs/reference/resnap/), since 0.11.2 |
 | UNMAP to a thin LUN | Yes (VAAI) | Yes: automatic, `fstrim`, or inline |
 | Zeroing offload | Yes (VAAI) | Yes: WRITE ZEROES |
 | Clone offload (XCOPY) | Yes (VAAI) | No |
@@ -53,7 +53,7 @@ VMFS's internals aren't published the way cetrafs's format header is. The VMFS c
 
 ## Array snapshots and disaster recovery
 
-As on VMFS, an array snapshot, clone or replica of the LUN is a copy with the original's identity. [`resnap.cetra`](/docs/reference/resnap/) resignatures it, from the release after 0.11.1, so it mounts next to the original or at another site, and names it `snap-XXXXXXXX-<label>` as ESXi does. See [Resignature an array snapshot](/docs/how-tos/resignature-snapshot/).
+As on VMFS, an array snapshot, clone or replica of the LUN is a copy with the original's identity. [`resnap.cetra`](/docs/reference/resnap/) resignatures it, so it mounts next to the original or at another site, and names it `snap-XXXXXXXX-<label>` as ESXi does. See [Resignature an array snapshot](/docs/how-tos/resignature-snapshot/).
 
 ## Where cetrafs deliberately does less
 

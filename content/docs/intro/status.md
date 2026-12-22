@@ -5,9 +5,13 @@ description: "Where cetrafs stands: ready for production on its target workload,
 toc: true
 ---
 
-cetrafs is **ready for production use on its target workload**: VM disk images on a shared LUN with atomic COMPARE AND WRITE. The on-disk format, the cluster protocol and the recovery paths are complete, and the list of known open defects is empty.
+cetrafs is **stable, and ready for production use on its target workload**: VM disk images on a shared LUN with atomic COMPARE AND WRITE. The on-disk format, the cluster protocol and the recovery paths are complete, and the list of known open defects is empty.
 
-That claim rests on testing, not on years in the field. Every change goes through more than 1,000 regression suites, a two-node suite on real SAN storage, crash replay, fuzzing and a KASAN build. A release that changes the core paths also gets the full campaign, last run for 0.11.1: 8,158 assertions in each run of the gate, the gate again on a KASAN kernel with no report, the crash rig, the fuzzers, the soak, compare-and-write on a real FC array, and the two-node release suite on a three-node cluster. [How cetrafs is tested](/docs/concepts/testing/) describes what is tested, how, and how long it takes.
+Since the first public release, 0.8 in October 2026, cetrafs has run on users' clusters over Fibre Channel, iSCSI and SAS arrays, and **no one has reported data corruption**. What users did report was setup, packaging, performance, multipath handling and one crash at unmount, and every one of those is fixed. With array snapshots, clones and replicas now resignatured and mounted beside the original, the feature gap with VMFS is closed, and the on-disk format is unlikely to change soon: no feature request so far has needed it.
+
+That claim rests on testing, not on years in the field. Every change goes through more than 1,000 regression suites, a two-node suite on real SAN storage, crash replay, fuzzing and a KASAN build. A release that changes the core paths also gets the full campaign, last run for 0.11.1, whose data paths 0.11.2 left unchanged: 8,158 assertions in each run of the gate, the gate again on a KASAN kernel with no report, the crash rig, the fuzzers, the soak, compare-and-write on a real FC array, and the two-node release suite on a three-node cluster. [How cetrafs is tested](/docs/concepts/testing/) describes what is tested, how, and how long it takes.
+
+The author would still love to see cetrafs on more hardware, and to hear more reports, good and bad. Tell us how it went in [GitHub Discussions](https://github.com/cetrafs/cetrafs/discussions), try to break it, and if you like it, give the [project](https://github.com/cetrafs/cetrafs) a star.
 
 As with any storage system, keep backups on other storage, and run a multi-node cluster with a cluster manager that can fence hosts.
 
@@ -19,13 +23,17 @@ The current release is **{{< version >}}**. It writes on-disk format **`0x000A`*
 
 Within one format version, nodes running different builds or different kernels can share a volume. A node whose module speaks another format version is refused at mount, so two formats never share a volume.
 
-## Coming in the next release
+## What changed in 0.11.2
 
-Already in the source, not yet released:
+A feature release for array snapshots and disaster recovery. Recommended if you mount snapshots, clones or replicas of a cetrafs LUN; nothing changes for anyone else. No format change: 0.11.1 volumes mount as they are, and nodes can be upgraded one at a time.
 
 - **Array snapshots, clones and replicas can be mounted beside the original.** The new [`resnap.cetra`](/docs/reference/resnap/) finds copies of a volume and gives one its own identity, to restore VM disks from it or bring it up at a disaster-recovery site. See [Resignature an array snapshot](/docs/how-tos/resignature-snapshot/).
 - **A host that replaces one that died for good can always mount.** With no free row left in the Node Registry, a mount takes over the row of a host recorded dead. See [Replace a node that is gone for good](/docs/how-tos/recover-node-failure/#replace-a-node-that-is-gone-for-good).
-- **A host whose row was recorded dead mounts again at once**, without watching its row for the stale window.
+- **A host whose row was recorded dead mounts again at once**, without watching its row for the stale window: a host the others declared gone, or one mounting a resignatured copy of a volume it had mounted.
+- **`fsck.cetra` no longer reports a full Node Registry as an error**, since a new host takes over a departed one's row.
+- **The kernel log names the right path** after a multipath failover moves COMPARE AND WRITE to another port.
+
+0.11.2 ran the full gate across three nodes, 8,253 assertions with none failed, and two- and three-node scenarios for registration and fencing on an FC multipath LUN. A user resignatured a real array snapshot on their own array and mounted it beside the original. See [How cetrafs is tested](/docs/concepts/testing/#0112).
 
 ## What changed in 0.11.1
 
@@ -139,11 +147,11 @@ Every module change since 0.10.4 came with a suite that reproduces the fault and
 - **iSCSI**: a commodity iSCSI LUN under a three-node amd64 Proxmox VE cluster.
 - **Loop devices**, for the single-node gate.
 
-The full validation was last run on 0.11.1: 8,158 assertions in each run of the gate, on three amd64 nodes under both data placements, the whole gate again on a KASAN kernel with no report, the crash rig, the fuzzers with no finding, 1,600 contended compare-and-writes on an FC array, all correct, and 53 scenarios with 505 assertions in the two-node release suite on a three-node FC multipath rig. [How cetrafs is tested](/docs/concepts/testing/#the-last-validation-run) has the details.
+0.11.2 ran the gate, 8,253 assertions, and the registration scenarios on FC; the code the rest covers didn't change. The full validation was last run on 0.11.1: 8,158 assertions in each run of the gate, on three amd64 nodes under both data placements, the whole gate again on a KASAN kernel with no report, the crash rig, the fuzzers with no finding, 1,600 contended compare-and-writes on an FC array, all correct, and 53 scenarios with 505 assertions in the two-node release suite on a three-node FC multipath rig. [How cetrafs is tested](/docs/concepts/testing/#the-last-validation-run) has the details.
 
 ## Out of scope
 
-These are design decisions, not missing features: POSIX ACLs, special files (`mknod`), `O_TMPFILE`, `chattr` flags, `RENAME_EXCHANGE` and `RENAME_WHITEOUT`, cluster-wide byte-range locks, volumes spanning several LUNs, snapshots, big-endian hosts, and powering off hosts (the cluster manager's job). See [Limits and unsupported operations](/docs/reference/limits/).
+These are design decisions, not missing features: POSIX ACLs, special files (`mknod`), `O_TMPFILE`, `chattr` flags, `RENAME_EXCHANGE` and `RENAME_WHITEOUT`, cluster-wide byte-range locks, volumes spanning several LUNs, filesystem snapshots (array snapshots are [resignatured](/docs/how-tos/resignature-snapshot/) with `resnap.cetra`), big-endian hosts, and powering off hosts (the cluster manager's job). See [Limits and unsupported operations](/docs/reference/limits/).
 
 Planned, not built yet: rolling upgrades across a format change, and NVMe compare-and-write.
 

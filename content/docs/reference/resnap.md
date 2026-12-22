@@ -5,8 +5,8 @@ description: "Snapshot resignaturing for cetrafs: find SAN array snapshots, clon
 toc: true
 ---
 
-{{< callout type="info" title="Needs the next release" >}}
-`resnap.cetra` comes with the first cetrafs release after 0.11.1.
+{{< callout type="info" title="Needs cetrafs 0.11.2 or later" >}}
+`resnap.cetra` comes with `cetrafs-tools` 0.11.2.
 {{< /callout >}}
 
 ## Synopsis

@@ -105,7 +105,7 @@ A repair writes the inode table, the bitmaps and directory blocks, so nothing ma
 - Killed with `SIGINT`, `SIGTERM`, `SIGHUP`, `SIGQUIT`, `SIGPIPE` or `SIGABRT`, it releases the claim. A claim left by `SIGKILL` or a crash is reaped by the next mount or tool, once it is no longer renewed.
 - When the registry is full, a repair borrows the row of a node that has provably left, and gives it back.
 
-A registry with no free row is reported as a note, not a problem, from the release after 0.11.1: a new node takes over a departed row when it mounts. `fsck.cetra -r` still retires departed rows that nothing references. Earlier releases report it as an error.
+Since 0.11.2 a registry with no free row is reported as a note, not a problem: a new node takes over a departed row when it mounts. `fsck.cetra -r` still retires departed rows that nothing references. Earlier releases report it as an error.
 
 A second `fsck.cetra -r` on a volume already being repaired stops with `is already being repaired` and exit code `3`. A check without `-r` takes no claim.
 

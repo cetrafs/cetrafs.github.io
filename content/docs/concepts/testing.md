@@ -14,17 +14,18 @@ To run the suites yourself, see [Run the test suites](/docs/how-tos/run-tests/).
 
 | What | Count |
 |---|---|
-| Regression suites in the gate (`make check`) | **1,033**: 935 against a mounted kernel module, 98 against the tools alone |
-| Assertions per full run | **8,158**, all of which must pass |
+| Regression suites in the gate (`make check`) | **1,035**: 937 against a mounted kernel module, 98 against the tools alone |
+| Assertions per full run | **8,253**, all of which must pass |
 | Suites with a negative control | about **five in six** kernel suites prove they fail without the protection they test |
-| Fault switches in the module | **900** test-only switches, each removing one protection, injecting one fault or stalling one step to widen a race. A release build refuses them. |
+| Fault switches in the module | **901** test-only switches, each removing one protection, injecting one fault or stalling one step to widen a race. A release build refuses them. |
 | Two-node scenarios on real shared storage | **62**, on Fibre Channel multipath and iSCSI LUNs; the release suite runs 53 of them |
-| Mechanical checks on the source code | **209** |
+| Mechanical checks on the source code | **210** |
 | Bug classes on file | **62**, each audited across the whole source tree |
-| Faults `fsck.cetra` can name | **118** errors, each injected one at a time by a suite |
+| Faults `fsck.cetra` can name | **116** errors, each injected one at a time by a suite |
 | Crash-consistency scenarios | 8, replaying every write up to an arbitrary cut |
 | Fuzz campaigns per release | 4: hostile images against `fsck` and the mount, blind and field-aware |
-| Performance entries | **45**, each measured on real SAN hardware; the rules among them are guarded by tests that count operations |
+| Performance entries | **43**, each measured on real SAN hardware; the rules among them are guarded by tests that count operations |
+| Data corruption reported by users | **none** since the first public release, 0.8 in October 2026 |
 | Known open defects | **none** |
 
 ## How long it takes
@@ -41,8 +42,8 @@ The full gate is long because almost every suite builds its own volume from scra
 ## What a change has to pass
 
 1. **Its own suite, failing first.** A fix comes with a suite that reproduces the fault. The fix is then removed, or its test switch flipped, and the suite must fail. A check that has never been seen to fail doesn't count as coverage.
-2. **The full gate.** All 1,033 suites. Nothing ships on a red gate. A change to the userspace tools gets the whole gate too, because almost every kernel suite runs `mkfs` and `fsck`.
-3. **The source checks.** 209 rules read from the code itself, below.
+2. **The full gate.** All 1,035 suites. Nothing ships on a red gate. A change to the userspace tools gets the whole gate too, because almost every kernel suite runs `mkfs` and `fsck`.
+3. **The source checks.** 210 rules read from the code itself, below.
 4. **The two-node suite on real hardware.** The only tier with real COMPARE AND WRITE, real cross-node caching and real node death.
 5. **The release matrix.** Crash rig, fuzzers, soak, a KASAN build, and the suites again under `nofilelock`, other geometries and a small journal.
 
@@ -135,6 +136,20 @@ Several classes of bug in the project's history were unreachable without it. Tha
 - **Performance is a tested property.** A loop device serves "uncached" reads from the host's memory and has no compare-and-write, so a timing test on it measures nothing. Instead, the invariants (a checksum, a lock or a device read kept off a path that runs tens of thousands of times a second) are each guarded by a test that counts operations rather than timing them, and each was measured on real SAN hardware.
 
 ## The last validation run
+
+### 0.11.2
+
+22 December 2026, on three amd64 Proxmox VE nodes on kernel 7.3.6. No data path changed since 0.11.1: what is new is node registration (a mount takes over a row recorded dead, and a host takes back its own dead row at once), the `resnap.cetra` tool, and an `fsck` note in place of an error. So this release ran the gate and the tests for what changed.
+
+| Stage | Result |
+|---|---|
+| Full gate, 1,035 suites, across three nodes | **8,253 assertions, 0 failed** |
+| The new suites' negative control: the dead-row re-attach removed from the module | `resnap.sh` fails on that assertion, and only there |
+| Two-node scenarios for registration and fencing, on an FC multipath LUN: fence and reclaim, reader reclaim, reader re-attach, the twin watch, the repair claim race | All passed. A fenced node that comes back takes back its row, recorded dead by the peer that reclaimed it, at once, and a live twin is still refused. |
+| The same with three nodes: the replay race, a sweep against an open replay | Passed |
+| Resignature of a real array snapshot, presented to a host of the original cluster, by a user on their own array | Resignatured and mounted beside the original |
+
+Not repeated, because the code they cover didn't change since 0.11.1: the KASAN gate, the crash rig, the fuzzers, the soak, the sparse-file limit, the full two-node release suite and the device suites.
 
 ### 0.11.1
 

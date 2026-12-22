@@ -21,7 +21,7 @@ The device **must be the first argument**. Options follow it.
 | `-b BG_MiB` | Block Group size in MiB | 1024; automatically 512 on small devices | ≥ 512 |
 | `-N inodes` | Initial inode count | 1 per 4 MiB of device, capped at 65,536 | ≥ 1024. A [grow](/docs/reference/growfs/) can add more. |
 | `-J MiB` | Journal size **per node**, in MiB | 2; shrunk so the total across all node slots stays near 5% of the device | `0` disables journaling; otherwise at least 8 slots per node and at most 16384 MiB |
-| `-M nodes` | Node Registry capacity (maximum cluster nodes) | 64 | 1–64 |
+| `-M nodes` | Node Registry capacity (maximum cluster nodes). With every row taken, a new machine takes over the row of one that left, cleanly or recorded dead (since 0.11.2). | 64 | 1–64 |
 | `-A KiB` | Data alignment: every Block Group and its data region start on a multiple of it | 1024 (1 MiB) | A power of two from 4 to 65536 that divides the Block Group size. `4` means no alignment. |
 | `-U 64\|512\|auto` | The [sparse unit](/docs/reference/mount-options/#the-sparse-unit) in KiB: how much a first write into a hole or into preallocated space allocates at once. 64 suits spinning disks, 512 flash. | `auto`: each node chooses from its own device | A mount with `sparse_unit=` changes it later |
 | `-s size` | Format only this much of the device and leave the rest for a later [grow](/docs/reference/growfs/). Takes a `K`, `M`, `G` or `T` suffix; a bare number is MiB. | The whole device | A multiple of 4 KiB |

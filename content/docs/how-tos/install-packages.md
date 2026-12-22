@@ -10,7 +10,7 @@ This is the recommended way to install cetrafs on Debian and Proxmox VE. There a
 | Package | Contents |
 |---|---|
 | `cetrafs-dkms` | The kernel module source plus DKMS wiring, so `cetrafs.ko` is rebuilt automatically on every kernel upgrade. |
-| `cetrafs-tools` | `mkfs.cetra`, `fsck.cetra`, `defrag.cetra`, `growfs.cetra`, `label.cetra`, `resnap.cetra` (from the release after 0.11.1) and `caw-probe.cetra` in `/usr/sbin`, a man page for each, and a udev rule that links every cetrafs volume under `/dev/disk/by-uuid` and `/dev/disk/by-label`, from the moment the package is installed. |
+| `cetrafs-tools` | `mkfs.cetra`, `fsck.cetra`, `defrag.cetra`, `growfs.cetra`, `label.cetra`, `resnap.cetra` and `caw-probe.cetra` in `/usr/sbin`, a man page for each, and a udev rule that links every cetrafs volume under `/dev/disk/by-uuid` and `/dev/disk/by-label`, from the moment the package is installed. |
 
 Both are in the [cetrafs apt repository](https://cetrafs.com/apt-registry/), run by the cetrafs project at `cetrafs.com` and signed with the cetrafs key. It is rebuilt from the [GitHub releases](https://github.com/cetrafs/cetrafs/releases) each time one is published, and every released version stays in it. On Proxmox VE, [Install on Proxmox VE](/docs/how-tos/install-proxmox/) covers the same steps plus the storage plugin.
 
