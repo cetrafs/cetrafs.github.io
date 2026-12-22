@@ -62,6 +62,9 @@ Read presence
 Replay guard
 : The check that stops journal replay from rolling back a block another node has rewritten since.
 
+Resignature
+: To give an array snapshot, clone or replica of a volume a new UUID and label, so it can be mounted on a host that also sees the original. VMware uses the same word for VMFS. In cetrafs, [`resnap.cetra`](/docs/reference/resnap/) does it; see [Resignature an array snapshot](/docs/how-tos/resignature-snapshot/).
+
 Scrubber
 : The background task that finds and reclaims leaked blocks (marked allocated, referenced by nothing).
 

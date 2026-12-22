@@ -23,7 +23,7 @@ Within one format version, nodes running different builds or different kernels c
 
 Already in the source, not yet released:
 
-- **Array snapshots, clones and replicas can be mounted beside the original.** The new [`resnap.cetra`](/docs/reference/resnap/) finds copies of a volume and gives one its own identity, to restore VM disks from it or bring it up at a disaster-recovery site. See [Mount an array snapshot beside the original](/docs/how-tos/mount-array-snapshot/).
+- **Array snapshots, clones and replicas can be mounted beside the original.** The new [`resnap.cetra`](/docs/reference/resnap/) finds copies of a volume and gives one its own identity, to restore VM disks from it or bring it up at a disaster-recovery site. See [Resignature an array snapshot](/docs/how-tos/resignature-snapshot/).
 - **A host that replaces one that died for good can always mount.** With no free row left in the Node Registry, a mount takes over the row of a host recorded dead. See [Replace a node that is gone for good](/docs/how-tos/recover-node-failure/#replace-a-node-that-is-gone-for-good).
 - **A host whose row was recorded dead mounts again at once**, without watching its row for the stale window.
 

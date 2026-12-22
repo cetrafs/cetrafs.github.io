@@ -15,4 +15,4 @@ How-to guides assume you already know what cetrafs is and have a specific job to
 
 **Operate** · [monitor](/docs/how-tos/monitor/) · [tune a live mount](/docs/how-tos/tune-mount/) · [defragment](/docs/how-tos/defragment/) · [grow a volume](/docs/how-tos/grow-volume/) · [reclaim thin space](/docs/how-tos/reclaim-thin-space/) · [debug logging](/docs/how-tos/debug-logging/) · [benchmark a cluster](/docs/how-tos/benchmark-cluster/)
 
-**Repair and recover** · [check and repair](/docs/how-tos/check-and-repair/) · [recover from a node failure](/docs/how-tos/recover-node-failure/) · [mount an array snapshot](/docs/how-tos/mount-array-snapshot/) · [upgrade](/docs/how-tos/upgrade-reformat/)
+**Repair and recover** · [check and repair](/docs/how-tos/check-and-repair/) · [recover from a node failure](/docs/how-tos/recover-node-failure/) · [resignature an array snapshot](/docs/how-tos/resignature-snapshot/) · [upgrade](/docs/how-tos/upgrade-reformat/)

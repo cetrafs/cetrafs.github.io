@@ -1,7 +1,7 @@
 ---
 weight: 519
 title: "resnap.cetra"
-description: "Find array snapshots, clones and replicas of a cetrafs volume and give a copy its own identity: synopsis, what list and resignature do, --force, and exit codes."
+description: "Snapshot resignaturing for cetrafs: find SAN array snapshots, clones and replicas of a volume that share its UUID and give a copy its own UUID and label. Synopsis, list, resignature, --force and exit codes."
 toc: true
 ---
 
@@ -16,7 +16,7 @@ resnap.cetra list
 resnap.cetra resignature [-L label] [--force] <device>
 ```
 
-A snapshot, clone or replica of a cetrafs LUN taken on the storage array is a whole copy of the volume. It carries the original's volume UUID and a copy of its Node Registry as it was at that instant, so every host that had the original mounted still looks registered in it. `resnap.cetra` finds such copies and gives one an identity of its own, so it can be mounted beside the original or at another site. For the whole procedure, see [Mount an array snapshot beside the original](/docs/how-tos/mount-array-snapshot/).
+A snapshot, clone or replica of a cetrafs LUN taken on the storage array is a whole copy of the volume. It carries the original's volume UUID and a copy of its Node Registry as it was at that instant, so every host that had the original mounted still looks registered in it. `resnap.cetra` finds such copies and gives one an identity of its own, so it can be mounted beside the original or at another site. For the whole procedure, see [Resignature an array snapshot](/docs/how-tos/resignature-snapshot/).
 
 ## list
 

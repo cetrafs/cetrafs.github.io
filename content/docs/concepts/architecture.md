@@ -7,7 +7,7 @@ toc: true
 
 ## Shared disk, not shared nothing
 
-In a cetrafs cluster every node runs its own kernel, with its own page cache and no shared memory, and every node is attached to the **same physical blocks**. No data is replicated between nodes. There is one copy, on the LUN, and protecting it is the array's job (RAID, snapshots, replication).
+In a cetrafs cluster every node runs its own kernel, with its own page cache and no shared memory, and every node is attached to the **same physical blocks**. No data is replicated between nodes. There is one copy, on the LUN, and protecting it is the array's job (RAID, snapshots, replication). An array snapshot or replica can be [resignatured](/docs/how-tos/resignature-snapshot/) and mounted beside the original.
 
 What the nodes have to agree on is *who may change what*. cetrafs settles that through the storage itself, never over the network.
 

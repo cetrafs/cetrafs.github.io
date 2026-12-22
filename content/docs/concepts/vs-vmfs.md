@@ -51,6 +51,10 @@ VMFS's internals aren't published the way cetrafs's format header is. The VMFS c
 - **Allocation without contention.** With static per-node allocation regions, writing new data needs no cross-node lock in the steady state.
 - **Runs on any Linux host.** No hypervisor lock-in, and no per-socket datastore licence.
 
+## Array snapshots and disaster recovery
+
+As on VMFS, an array snapshot, clone or replica of the LUN is a copy with the original's identity. [`resnap.cetra`](/docs/reference/resnap/) resignatures it, from the release after 0.11.1, so it mounts next to the original or at another site, and names it `snap-XXXXXXXX-<label>` as ESXi does. See [Resignature an array snapshot](/docs/how-tos/resignature-snapshot/).
+
 ## Where cetrafs deliberately does less
 
 - **Throughput of metadata operations.** A namespace operation costs about a dozen reads and eight writes. On a LUN where each takes tens of milliseconds, that limits how fast creates and deletes can go. VMFS has had many years of work on reducing round trips.

@@ -1,11 +1,15 @@
 ---
 weight: 372
-title: "Mount an array snapshot beside the original"
-description: "Give an array snapshot, clone or replica of a cetrafs LUN its own identity with resnap.cetra, mount it next to the live volume, restore a VM disk from it, or bring a replica up at a disaster-recovery site."
+title: "Resignature an array snapshot and mount it beside the original"
+linkTitle: "Resignature an array snapshot"
+aliases: ["/docs/how-tos/mount-array-snapshot/"]
+description: "Snapshot resignaturing, as on VMware VMFS: give a SAN snapshot, clone or replica of a cetrafs LUN its own UUID with resnap.cetra, mount it next to the live volume to restore a VM disk, or bring a replica up for disaster recovery."
 toc: true
 ---
 
 Use this to restore files or VM disks from a snapshot your storage array took of a cetrafs LUN, or to bring up a replica at a disaster-recovery site. The copy gets an identity of its own, so it can be mounted on a host that also sees the original.
+
+The job is called **snapshot resignaturing**: the copy gets a new signature, its UUID and label, so it no longer looks like the original.
 
 The example below restores a VM disk on Proxmox VE. The array steps, taking the snapshot and presenting it to a host, depend on your vendor and are left out.
 
@@ -154,6 +158,16 @@ umount /mnt/restore
 ```
 
 Then remove the snapshot's LUN from the host and delete the snapshot on the array, as your array does it. After the LUN is gone, `multipath -r` again drops the stale device.
+
+## Coming from VMware vSphere
+
+`resnap.cetra` does what ESXi does for a snapshot LUN of a VMFS datastore, and names the copy the same way, `snap-XXXXXXXX-<name>`:
+
+| VMware vSphere | cetrafs |
+|---|---|
+| `esxcli storage vmfs snapshot list` | `resnap.cetra list` |
+| New Datastore wizard, **Assign a new signature** | `resnap.cetra resignature <device>` |
+| `esxcli storage vmfs snapshot resignature -l <name>` | `resnap.cetra resignature <device>`, with `-L <label>` to choose the name |
 
 ## At a disaster-recovery site
 
